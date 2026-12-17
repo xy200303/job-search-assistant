@@ -12,6 +12,8 @@ import {
   FolderOutlined,
   LaptopOutlined,
   LogoutOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
   MessageOutlined,
   PlusCircleOutlined,
   PushpinFilled,
@@ -51,7 +53,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { type EventInboxItemDTO, hubApi } from '@/api/hubApi';
-import { WorkspaceBrandRow } from '@/components/common/WorkspaceUI';
+import { AetherLogo } from '@/components/common/AetherLogo';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { FilePreviewPane } from '@/components/common/FilePreviewPane';
 import { pickBrowserLocalFolder } from '@/components/common/pickLocalFolder';
@@ -544,7 +546,28 @@ export default function WorkspaceLayout() {
         <Flex vertical justify="space-between" style={{ height: '100%', padding: '12px 10px 10px' }}>
           <div style={{ minHeight: 0, display: 'flex', flexDirection: 'column', flex: 1 }}>
             {/* Top Brand Row */}
-            <WorkspaceBrandRow title={t('app.name')} collapsed={collapsed} onToggle={toggleCollapsed} />
+            <Flex
+              align="center"
+              justify={collapsed ? 'center' : 'space-between'}
+              style={{ height: 34, paddingInline: collapsed ? 0 : 6, marginBottom: 10 }}
+            >
+              {!collapsed && (
+                <Flex align="center" gap={8} style={{ minWidth: 0 }}>
+                  <AetherLogo size={20} />
+                  <Typography.Text strong ellipsis style={{ fontSize: 14, letterSpacing: '-0.01em' }}>
+                    {t('app.name')}
+                  </Typography.Text>
+                </Flex>
+              )}
+              <Button
+                type="text"
+                size="small"
+                shape="circle"
+                aria-label={t('common.toggleSidebar')}
+                icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+                onClick={toggleCollapsed}
+              />
+            </Flex>
 
             {/* Primary Action: ⊕ 新会话 */}
             <div style={{ marginBottom: 8 }}>

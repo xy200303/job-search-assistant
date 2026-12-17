@@ -153,7 +153,7 @@ function cancelRaf() {
 
 function sourceLabelFor(kind: ToolCallStep['sourceKind']) {
   if (kind === 'desktop_local') return { zh: '桌面本地工具', en: 'Desktop Local' };
-  if (kind === 'cloud_calc') return { zh: '云端物业测算', en: 'Cloud PropCalc' };
+  if (kind === 'cloud_calc') return { zh: '云端工具', en: 'Cloud tools' };
   return { zh: '远程老系统 MCP', en: 'Remote MCP' };
 }
 
@@ -608,7 +608,6 @@ export const useChatStore = create<ChatState>((set, get) => {
             const textParts: string[] = [];
             let thinkingText = '';
             let thinkingMs = 0;
-            let chartKind: 'arrears_breakdown' | 'bid_sensitivity' | undefined;
             const steps: ToolCallStep[] = [];
             const turnAttachments: TurnAttachmentItem[] = [];
             const explicitDeliverables: DeliverableRef[] = [];
@@ -696,13 +695,6 @@ export const useChatStore = create<ChatState>((set, get) => {
                 }
                 continue;
               }
-              if (
-                rec.type === 'chart' &&
-                (rec.chartKind === 'arrears_breakdown' || rec.chartKind === 'bid_sensitivity')
-              ) {
-                chartKind = rec.chartKind;
-                continue;
-              }
               if (typeof rec.text === 'string' && rec.text.length > 0) {
                 textParts.push(rec.text);
                 if (m.role === 'assistant' && rec.text.trim().length > 0) {
@@ -754,7 +746,6 @@ export const useChatStore = create<ChatState>((set, get) => {
               tokenLabel: totalTok ? `${(totalTok / 1000).toFixed(1)}k` : undefined,
               thoughtSteps: steps.length > 0 ? steps : undefined,
               blocks: m.role === 'assistant' && turnBlocks.length > 0 ? turnBlocks : undefined,
-              chartKind,
               attachments: turnAttachments.length > 0 ? turnAttachments : undefined,
               deliverables: explicitDeliverables.length > 0 ? explicitDeliverables : undefined,
             };

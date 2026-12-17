@@ -13,8 +13,10 @@ const (
 	ToolSendFile         = "assistant_send_file"
 	ToolReadImage        = "assistant_read_image"
 	ToolWebFetch         = "web_fetch"
-	ToolPropBidSim       = "propcalc_simulate_bid_profit"
-	ToolPropArrears      = "propcalc_analyze_arrears"
+	ToolSearchJobs       = "search_jobs"
+	ToolMatch            = "match_occupations"
+	ToolRelated          = "related_occupations"
+	ToolResume           = "generate_resume"
 	ToolDossierList      = "dossier_list_files"
 	ToolDossierRead      = "dossier_read_file"
 	ToolConnectorList    = "connector_list_systems"
@@ -87,12 +89,12 @@ func BuiltinCatalog() []ToolSpec {
 			Domain:      "meta",
 			SourceKind:  "cloud_calc",
 			ReadOnly:    true,
-			Description: "按关键词或业务域检索当前已授权可用的工具（含沙箱文件与代码工具、云端物业测算、外部老系统 MCP 连接器、在线本机桌面工具）。命中不超过 5 条或 detail=true 时直接附带完整入参 Schema，随后可用 call_tool 执行。",
+			Description: "按关键词或业务域检索当前已授权可用的工具（含沙箱文件与代码工具、求职助手工具、外部老系统 MCP 连接器、在线本机桌面工具）。命中不超过 5 条或 detail=true 时直接附带完整入参 Schema，随后可用 call_tool 执行。",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"query":  map[string]any{"type": "string", "description": "搜索关键词，支持空格分词匹配工具名、中文标题或描述；留空则按域列出"},
-					"domain": map[string]any{"type": "string", "description": "限定域：sandbox / propcalc / connector / dossier / desktop / utility"},
+					"domain": map[string]any{"type": "string", "description": "限定域：sandbox / career / connector / dossier / desktop / utility"},
 					"detail": map[string]any{"type": "boolean", "description": "为 true 时始终返回完整 input_schema"},
 					"limit":  map[string]any{"type": "integer", "description": "返回条数上限，默认 10"},
 				},
@@ -109,7 +111,7 @@ func BuiltinCatalog() []ToolSpec {
 				"type":     "object",
 				"required": []string{"name"},
 				"properties": map[string]any{
-					"name":      map[string]any{"type": "string", "description": "目标工具编码，例如 propcalc_simulate_bid_profit"},
+					"name":      map[string]any{"type": "string", "description": "目标工具编码，例如 search_jobs"},
 					"arguments": map[string]any{"type": "object", "description": "传给目标工具的参数对象"},
 				},
 			},
@@ -234,12 +236,12 @@ func BuiltinCatalog() []ToolSpec {
 			},
 		},
 		{
-			Code:       ToolReadImage,
-			Title:      "读取图片多模态分析",
-			Domain:     "sandbox",
-			SourceKind: "cloud_calc",
-			ReadOnly:   true,
-			Perms:      []string{"workspace.chat.invoke"},
+			Code:        ToolReadImage,
+			Title:       "读取图片多模态分析",
+			Domain:      "sandbox",
+			SourceKind:  "cloud_calc",
+			ReadOnly:    true,
+			Perms:       []string{"workspace.chat.invoke"},
 			Description: "读取 PNG/JPEG/WEBP/GIF 图片（支持沙箱相对路径 `files/照片.jpg`、统一文件层 `file_id` 或 `http(s)` 地址）注入下一轮多模态上下文供模型直接看图分析（单轮最多 4 张、单张不超过 8MB）。",
 			InputSchema: map[string]any{
 				"type": "object",
@@ -267,41 +269,42 @@ func BuiltinCatalog() []ToolSpec {
 			},
 		},
 		{
-			Code:        ToolPropBidSim,
-			Title:       "物业费招投标测算",
-			Domain:      "propcalc",
-			SourceKind:  "cloud_calc",
-			ReadOnly:    true,
-			Perms:       []string{"workspace.chat.invoke"},
-			Description: "基于建筑面积、物业费月单价、预期收缴率与拟配人数，使用高精度十进制精确测算年度实收物业费、刚性人工维保税费成本及净利率。",
-			InputSchema: map[string]any{
-				"type":     "object",
-				"required": []string{"gross_area_sqm", "monthly_fee_per_sqm"},
-				"properties": map[string]any{
-					"gross_area_sqm":       map[string]any{"type": "number", "description": "总计费建筑面积（平方米）"},
-					"monthly_fee_per_sqm":  map[string]any{"type": "number", "description": "月物业费单价（元/㎡·月）"},
-					"expected_collect_pct": map[string]any{"type": "number", "description": "预期当年收缴率百分比（如 88 表示 88%）"},
-					"staff_count":          map[string]any{"type": "integer", "description": "项目拟配置总人数"},
-				},
-			},
+			Code: ToolSearchJobs, Title: "查询已发布岗位", Domain: "career", SourceKind: "cloud_calc", ReadOnly: true, Perms: []string{"workspace.chat.invoke"},
+			Description: "按岗位或公司关键词、城市、职业编号筛选当前发布的招聘数据，每页五条，按原顺序返回。query 和 occupation_id 至少提供一个。",
+			InputSchema: map[string]any{"type": "object", "properties": map[string]any{
+				"query":         map[string]any{"type": "string", "description": "岗位或公司关键词"},
+				"city":          map[string]any{"type": "string", "description": "城市名"},
+				"occupation_id": map[string]any{"type": "string", "description": "来自职业匹配或相邻职业工具的编号"},
+				"offset":        map[string]any{"type": "integer", "description": "已查看条数，从 0 开始"},
+			}},
 		},
 		{
-			Code:        ToolPropArrears,
-			Title:       "收缴率盈亏平衡敏感度测算",
-			Domain:      "propcalc",
-			SourceKind:  "cloud_calc",
-			ReadOnly:    true,
-			Perms:       []string{"workspace.chat.invoke"},
-			Description: "给定项目面积、物业费单价与人员编制，输出 75%～95% 不同收缴率档位下的年度实收、净利及盈亏平衡收缴率红线。",
-			InputSchema: map[string]any{
-				"type":     "object",
-				"required": []string{"gross_area_sqm", "monthly_fee_per_sqm", "staff_count"},
-				"properties": map[string]any{
-					"gross_area_sqm":      map[string]any{"type": "number", "description": "总计费建筑面积（平方米）"},
-					"monthly_fee_per_sqm": map[string]any{"type": "number", "description": "月物业费单价（元/㎡·月）"},
-					"staff_count":         map[string]any{"type": "integer", "description": "项目配置人数"},
-				},
-			},
+			Code: ToolMatch, Title: "匹配职业方向", Domain: "career", SourceKind: "cloud_calc", ReadOnly: true, Perms: []string{"workspace.chat.invoke"},
+			Description: "按用户已确认的技能，在发布词典中计算职业要求的加权覆盖率，返回命中和主要缺口。覆盖率不代表录取概率。",
+			InputSchema: map[string]any{"type": "object", "required": []string{"skills"}, "properties": map[string]any{
+				"skills": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+			}},
+		},
+		{
+			Code: ToolRelated, Title: "查询相邻职业", Domain: "career", SourceKind: "cloud_calc", ReadOnly: true, Perms: []string{"workspace.chat.invoke"},
+			Description: "查询发布的职业网络中与目标职业相近的其他方向。",
+			InputSchema: map[string]any{"type": "object", "required": []string{"occupation_id"}, "properties": map[string]any{
+				"occupation_id": map[string]any{"type": "string"},
+			}},
+		},
+		{
+			Code: ToolResume, Title: "生成结构化简历草稿", Domain: "career", SourceKind: "cloud_calc", Perms: []string{"workspace.chat.invoke"},
+			Description: "根据用户授权的简历原文或本人陈述生成新草稿。只填写已知字段，先在沙箱读取附件，禁止虚构经历。返回文件供用户检查，不会覆盖任何旧版本。",
+			InputSchema: map[string]any{"type": "object", "properties": map[string]any{
+				"name":       map[string]any{"type": "string"},
+				"target":     map[string]any{"type": "string", "description": "意向岗位和城市"},
+				"summary":    map[string]any{"type": "string", "description": "个人简介"},
+				"education":  map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "每项一段教育经历，含学校、专业、学历、时间"},
+				"experience": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "每项一段工作或实习经历，含公司、岗位、时间、成果"},
+				"projects":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+				"skills":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+				"awards":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+			}},
 		},
 		{
 			Code:        ToolConnectorList,
@@ -310,7 +313,7 @@ func BuiltinCatalog() []ToolSpec {
 			SourceKind:  "remote_mcp",
 			ReadOnly:    true,
 			Perms:       []string{"workspace.connector.read"},
-			Description: "列出当前企业已启用的外部物业老系统 MCP 连接器、在线状态及当前员工是否已完成个人账号授权绑定。",
+			Description: "列出当前企业已启用的外部系统 MCP 连接器、在线状态及当前员工是否已完成个人账号授权绑定。",
 			InputSchema: map[string]any{
 				"type":       "object",
 				"properties": map[string]any{},

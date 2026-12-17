@@ -195,7 +195,6 @@ export interface RichSession {
     tokenLabel?: string;
     thoughtSteps?: ToolCallStep[];
     blocks?: TurnTimelineBlock[];
-    chartKind?: 'arrears_breakdown' | 'bid_sensitivity';
     attachments?: TurnAttachmentItem[];
     deliverables?: DeliverableRef[];
   }>;

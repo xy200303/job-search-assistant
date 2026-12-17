@@ -13,6 +13,7 @@ import (
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/errs"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/jwt"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/redisstore"
+	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/sms"
 	"github.com/casbin/casbin/v2"
 	"github.com/casbin/casbin/v2/model"
 	"github.com/google/uuid"
@@ -27,6 +28,7 @@ type Service struct {
 	sessions *redisstore.Store
 	cfg      *config.Config
 	enforcer *casbin.SyncedEnforcer
+	sms      *sms.Sender
 }
 
 var _ iamcontract.Service = (*Service)(nil)
@@ -62,6 +64,11 @@ m = r.sub == p.sub && r.obj == p.obj && r.act == p.act
 		_ = svc.ReloadPolicies(context.Background())
 	}
 	return svc, nil
+}
+
+func (s *Service) WithSMSSender(sender *sms.Sender) *Service {
+	s.sms = sender
+	return s
 }
 
 // ReloadPolicies syncs sys_role_perms into Casbin using `role:<role_id>` subjects.

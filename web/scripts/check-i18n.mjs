@@ -5,8 +5,6 @@ import { fileURLToPath } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const zhPath = resolve(__dirname, '../src/i18n/locales/zh.json');
 const enPath = resolve(__dirname, '../src/i18n/locales/en.json');
-const careerZhPath = resolve(__dirname, '../src/i18n/career.zh.json');
-const careerEnPath = resolve(__dirname, '../src/i18n/career.en.json');
 
 function flattenKeys(obj, prefix = '') {
   const keys = [];
@@ -21,10 +19,8 @@ function flattenKeys(obj, prefix = '') {
   return keys;
 }
 
-const zh = { ...JSON.parse(readFileSync(zhPath, 'utf8')), career: JSON.parse(readFileSync(careerZhPath, 'utf8')) };
-const en = { ...JSON.parse(readFileSync(enPath, 'utf8')), career: JSON.parse(readFileSync(careerEnPath, 'utf8')) };
-const zhKeys = new Set(flattenKeys(zh));
-const enKeys = new Set(flattenKeys(en));
+const zhKeys = new Set(flattenKeys(JSON.parse(readFileSync(zhPath, 'utf8'))));
+const enKeys = new Set(flattenKeys(JSON.parse(readFileSync(enPath, 'utf8'))));
 
 const missingInEn = [...zhKeys].filter((k) => !enKeys.has(k));
 const missingInZh = [...enKeys].filter((k) => !zhKeys.has(k));

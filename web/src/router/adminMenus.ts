@@ -20,8 +20,7 @@ export type AdminIconKey =
   | 'bank'
   | 'cloud-server'
   | 'sliders'
-  | 'book'
-  | 'career';
+  | 'book';
 
 export type AdminPageKey =
   | 'dashboard'
@@ -30,7 +29,6 @@ export type AdminPageKey =
   | 'agentConnectors'
   | 'billingUsage'
   | 'billingLedger'
-  | 'careerOps'
   | 'sysOrgs'
   | 'sysPosts'
   | 'sysUsers'
@@ -114,14 +112,6 @@ export const ADMIN_MENU_TREE: readonly AdminRouteNode[] = [
         tenantOnly: true,
       },
     ],
-  },
-  {
-    path: '/admin/career',
-    i18nKey: 'admin.menu.careerOps',
-    icon: 'career',
-    requiredPerm: 'career.admin.read',
-    pageKey: 'careerOps',
-    tenantOnly: true,
   },
   {
     path: '/admin/system',

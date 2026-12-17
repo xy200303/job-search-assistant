@@ -2,6 +2,9 @@ import { t } from '../../i18n/index';
 
 export interface MpPendingCard {
   id: string;
+  actionId: string;
+  questionId?: string;
+  answers?: Record<string,string>;
   kind: 'confirm' | 'ask';
   headline: string;
   subline?: string;

@@ -143,12 +143,13 @@ func (h *Handler) ListQuotas(c *gin.Context) {
 	q.Normalize()
 
 	type quotaDTO struct {
-		ID           string `json:"id" gorm:"column:id"`
-		ScopeType    string `json:"scope_type" gorm:"column:scope_type"`
-		ScopeID      string `json:"scope_id" gorm:"column:scope_id"`
-		ScopeName    string `json:"scope_name" gorm:"column:scope_name"`
-		MonthlyLimit string `json:"monthly_limit" gorm:"column:monthly_limit"`
-		Enabled      bool   `json:"enabled" gorm:"column:enabled"`
+		ID            string `json:"id" gorm:"column:id"`
+		ScopeType     string `json:"scope_type" gorm:"column:scope_type"`
+		ScopeID       string `json:"scope_id" gorm:"column:scope_id"`
+		ScopeName     string `json:"scope_name" gorm:"column:scope_name"`
+		MonthlyLimit  string `json:"monthly_limit" gorm:"column:monthly_limit"`
+		UsedThisMonth string `json:"used_this_month" gorm:"-"`
+		Enabled       bool   `json:"enabled" gorm:"column:enabled"`
 	}
 	var list []quotaDTO
 	db := h.svc.store.DB.WithContext(c.Request.Context())
@@ -164,6 +165,13 @@ func (h *Handler) ListQuotas(c *gin.Context) {
 		WHERE qp.tenant_id = ?
 		ORDER BY qp.updated_at DESC
 	`, tid).Scan(&list).Error
+	for i := range list {
+		used := h.svc.QueryScopeMonthSpend(c.Request.Context(), tid, list[i].ScopeType, list[i].ScopeID)
+		list[i].UsedThisMonth = used.StringFixed(2)
+	}
+	if list == nil {
+		list = []quotaDTO{}
+	}
 	response.OK(c, response.PageOf(q, list, int64(len(list))))
 }
 
@@ -210,6 +218,25 @@ func (h *Handler) DeleteQuota(c *gin.Context) {
 	}
 	_ = h.svc.store.DB.WithContext(c.Request.Context()).Exec(`DELETE FROM quota_policies WHERE id = ?`, qID).Error
 	response.OK(c, gin.H{"deleted": true})
+}
+
+func (h *Handler) ToggleQuota(c *gin.Context) {
+	qID := c.Param("id")
+	var rowTenant string
+	_ = h.svc.store.DB.WithContext(c.Request.Context()).Raw(`SELECT tenant_id::text FROM quota_policies WHERE id = ?`, qID).Scan(&rowTenant).Error
+	if err := h.access.CheckRow(c, rowTenant); err != nil {
+		response.Fail(c, err)
+		return
+	}
+	var req struct {
+		Enabled bool `json:"enabled"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Fail(c, errs.New(http.StatusBadRequest, 40001, "err.param", err.Error(), nil))
+		return
+	}
+	_ = h.svc.store.DB.WithContext(c.Request.Context()).Exec(`UPDATE quota_policies SET enabled = ?, updated_at = NOW() WHERE id = ?`, req.Enabled, qID).Error
+	response.OK(c, gin.H{"id": qID, "enabled": req.Enabled})
 }
 
 func (h *Handler) GrantTenantWallet(c *gin.Context) {

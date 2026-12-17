@@ -126,7 +126,7 @@ export function BillingUsagePage() {
             targetKey: q.scope_id,
             targetName: { zh: q.scope_name, en: q.scope_name },
             monthlyLimitYuan: q.monthly_limit,
-            usedYuan: '0.00',
+            usedYuan: q.used_this_month ?? '0.00',
             enabled: q.enabled,
           })),
         );
@@ -307,9 +307,16 @@ export function BillingUsagePage() {
             label: t('common.batchEnable'),
             icon: <CheckCircleOutlined />,
             onClick: (keys, _, clear) => {
-              setQuotas((prev) => prev.map((q) => (keys.includes(q.id) ? { ...q, enabled: true } : q)));
-              clear();
-              void message.success(t('common.actionSuccess'));
+              if (!accessToken) return;
+              void Promise.all(keys.map((id) => hubApi.toggleQuota(accessToken, id, true, tenantId)))
+                .then(async () => {
+                  clear();
+                  await loadBillingUsage();
+                  void message.success(t('common.actionSuccess'));
+                })
+                .catch((err: unknown) =>
+                  message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+                );
             },
           },
           {
@@ -317,15 +324,29 @@ export function BillingUsagePage() {
             label: t('common.batchDisable'),
             icon: <StopOutlined />,
             onClick: (keys, _, clear) => {
-              setQuotas((prev) => prev.map((q) => (keys.includes(q.id) ? { ...q, enabled: false } : q)));
-              clear();
-              void message.success(t('common.actionSuccess'));
+              if (!accessToken) return;
+              void Promise.all(keys.map((id) => hubApi.toggleQuota(accessToken, id, false, tenantId)))
+                .then(async () => {
+                  clear();
+                  await loadBillingUsage();
+                  void message.success(t('common.actionSuccess'));
+                })
+                .catch((err: unknown) =>
+                  message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+                );
             },
           },
         ]}
         onBatchDelete={(keys) => {
-          setQuotas((prev) => prev.filter((q) => !keys.includes(q.id)));
-          void message.success(t('common.actionSuccess'));
+          if (!accessToken) return;
+          void Promise.all(keys.map((id) => hubApi.deleteQuota(accessToken, id, tenantId)))
+            .then(async () => {
+              await loadBillingUsage();
+              void message.success(t('common.actionSuccess'));
+            })
+            .catch((err: unknown) =>
+              message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+            );
         }}
         columns={[
           {
@@ -381,9 +402,17 @@ export function BillingUsagePage() {
               <Switch
                 size="small"
                 checked={r.enabled}
-                onChange={(checked) =>
-                  setQuotas((prev) => prev.map((q) => (q.id === r.id ? { ...q, enabled: checked } : q)))
-                }
+                onChange={(checked) => {
+                  if (!accessToken) return;
+                  setQuotas((prev) => prev.map((q) => (q.id === r.id ? { ...q, enabled: checked } : q)));
+                  void hubApi
+                    .toggleQuota(accessToken, r.id, checked, tenantId)
+                    .then(() => message.success(t('common.savedSuccess')))
+                    .catch((err: unknown) => {
+                      setQuotas((prev) => prev.map((q) => (q.id === r.id ? { ...q, enabled: !checked } : q)));
+                      void message.error(err instanceof Error ? err.message : t('common.actionFailed'));
+                    });
+                }}
               />
             ),
           },
@@ -437,56 +466,32 @@ export function BillingUsagePage() {
               }
         }
         onClose={() => setQuotaOpen(false)}
-        onSubmit={(vals) => {
-          const candidates = targetCatalog[vals.scopeType];
-          const matched = candidates.find((c) => c.key === vals.targetKey);
-          const resolvedName: BiText = matched?.name ?? { zh: vals.targetKey, en: vals.targetKey };
+        onSubmit={async (vals) => {
+          if (!accessToken) return false;
           const cleanLimit = vals.monthlyLimitYuan.replace(/,/g, '').trim();
-
-          if (accessToken && !accessToken.startsWith('demo-jwt-') && !vals.targetKey.startsWith('org_') && !vals.targetKey.startsWith('rol_') && !vals.targetKey.startsWith('usr_')) {
-            void hubApi
-              .upsertQuota(
-                accessToken,
-                {
-                  scope_type: vals.scopeType === 'org_unit' ? 'org' : vals.scopeType,
-                  scope_id: vals.targetKey,
-                  monthly_limit: cleanLimit,
-                },
-                tenantId,
-              )
-              .then(() => loadBillingUsage())
-              .catch(() => undefined);
-          }
-
-          if (editingRow) {
-            setQuotas((prev) =>
-              prev.map((q) =>
-                q.id === editingRow.id
-                  ? {
-                      ...q,
-                      scopeType: vals.scopeType,
-                      targetKey: vals.targetKey,
-                      targetName: resolvedName,
-                      monthlyLimitYuan: vals.monthlyLimitYuan,
-                    }
-                  : q,
-              ),
-            );
-          } else {
-            setQuotas((prev) => [
+          try {
+            if (
+              editingRow &&
+              (editingRow.scopeType !== vals.scopeType || editingRow.targetKey !== vals.targetKey)
+            ) {
+              await hubApi.deleteQuota(accessToken, editingRow.id, tenantId);
+            }
+            await hubApi.upsertQuota(
+              accessToken,
               {
-                id: `qta_${Date.now()}`,
-                scopeType: vals.scopeType,
-                targetKey: vals.targetKey,
-                targetName: resolvedName,
-                monthlyLimitYuan: vals.monthlyLimitYuan,
-                usedYuan: '0.00',
-                enabled: true,
+                scope_type: vals.scopeType === 'org_unit' ? 'org' : vals.scopeType,
+                scope_id: vals.targetKey,
+                monthly_limit: cleanLimit,
               },
-              ...prev,
-            ]);
+              tenantId,
+            );
+            await loadBillingUsage();
+            void message.success(t('common.savedSuccess'));
+            return true;
+          } catch (err) {
+            void message.error(err instanceof Error ? err.message : t('common.actionFailed'));
+            return false;
           }
-          void message.success(t('common.savedSuccess'));
         }}
       >
         {(form) => (
@@ -545,13 +550,18 @@ export function BillingUsagePage() {
         confirmText={t('common.delete')}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => {
-          if (!deleteTarget) return;
-          if (accessToken && !accessToken.startsWith('demo-jwt-') && !deleteTarget.id.startsWith('qta_')) {
-            void hubApi.deleteQuota(accessToken, deleteTarget.id, tenantId).catch(() => undefined);
-          }
-          setQuotas((prev) => prev.filter((q) => q.id !== deleteTarget.id));
+          if (!deleteTarget || !accessToken) return;
+          const targetId = deleteTarget.id;
           setDeleteTarget(null);
-          void message.success(t('common.actionSuccess'));
+          void hubApi
+            .deleteQuota(accessToken, targetId, tenantId)
+            .then(async () => {
+              await loadBillingUsage();
+              void message.success(t('common.actionSuccess'));
+            })
+            .catch((err: unknown) =>
+              message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+            );
         }}
       />
     </div>

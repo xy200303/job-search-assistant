@@ -21,6 +21,7 @@ import (
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/crypto"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/database"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/errs"
+	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/metrics"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/response"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/sse"
 	"github.com/gin-gonic/gin"
@@ -128,6 +129,7 @@ func (s *Service) Ingest(ctx context.Context, env sse.HubProactiveEventEnvelope)
 	s.mu.Unlock()
 
 	if coalesced {
+		metrics.Default.IncEventCoalesced()
 		s.persistEventLog(ctx, eventID, env, "coalesced", now)
 		return &eventcontract.IngestResult{
 			EventID:    eventID,
@@ -137,11 +139,13 @@ func (s *Service) Ingest(ctx context.Context, env sse.HubProactiveEventEnvelope)
 	}
 
 	status := "accepted"
+	metrics.Default.IncEventIngested()
 	if s.billing != nil && (actionMode == "agent_triage" || actionMode == "auto_workflow") {
 		within, bErr := s.billing.CheckDailyAutomationBudget(ctx, env.TenantID)
 		if bErr == nil && !within {
 			actionMode = "notify_only"
 			status = "degraded_notify_only"
+			metrics.Default.IncEventCircuitBroken()
 		}
 	}
 
@@ -169,6 +173,8 @@ func (s *Service) Ingest(ctx context.Context, env sse.HubProactiveEventEnvelope)
 					TenantID:     evCopy.TenantID,
 					Title:        title,
 					Tag:          "主动事件通知",
+					Category:     "alert",
+					Severity:     evCopy.Severity,
 					MarkdownBody: body,
 				})
 			})
@@ -236,6 +242,8 @@ func (s *Service) executeEventTriage(ctx context.Context, eventID string, env ss
 			TenantID:     env.TenantID,
 			Title:        title,
 			Tag:          "AI 主动告警研判",
+			Category:     "alert",
+			Severity:     env.Severity,
 			MarkdownBody: res.ReplyText,
 		})
 	}
@@ -414,7 +422,7 @@ func (h *Handler) SimulateEvent(c *gin.Context) {
 		req.EntityName = "戎安华府一期"
 	}
 	if strings.TrimSpace(req.Summary) == "" {
-		req.Summary = "当月物业费收缴率环比异常下滑 6.8%，商铺欠费户数突增"
+		req.Summary = "求职工作台事件投递测试"
 	}
 	if req.Payload == nil {
 		req.Payload = map[string]any{

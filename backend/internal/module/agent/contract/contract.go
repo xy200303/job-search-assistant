@@ -46,35 +46,3 @@ type AutomationRunner interface {
 type Service interface {
 	StreamResponse(ctx context.Context, req RunRequest, sink FrameSink) error
 }
-
-// ScopedMessage is one protocol-neutral message in a restricted model turn.
-type ScopedMessage struct {
-	Role    string
-	Content string
-}
-
-// ScopedTurnInput is a headless, tool-free model turn used by bounded career features.
-// Tools are intentionally absent so callers cannot expand the model's authority.
-type ScopedTurnInput struct {
-	OnTextDelta func(string) error `json:"-"`
-	TraceID     string
-	TenantID    string
-	UserID      string
-	Locale      string
-	ModelCode   string
-	Instruction string
-	Messages    []ScopedMessage
-	MaxTokens   int
-}
-
-type ScopedTurnResult struct {
-	Text                  string
-	ModelCode             string
-	TotalPromptTokens     int
-	TotalCompletionTokens int
-}
-
-// ScopedTurnService exposes only a bounded, tool-free model call.
-type ScopedTurnService interface {
-	RunScopedTurn(ctx context.Context, in ScopedTurnInput) (*ScopedTurnResult, error)
-}

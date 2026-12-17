@@ -15,6 +15,7 @@ import (
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/async"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/database"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/errs"
+	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/metrics"
 	"github.com/google/uuid"
 )
 
@@ -228,6 +229,7 @@ func (s *Service) ExecuteTask(ctx context.Context, tenantID, taskID string) (*Ta
 				UserID:       task.UserID,
 				Title:        "定时任务简报 · " + task.Name,
 				Tag:          "定时任务",
+				Category:     "report",
 				MarkdownBody: turnRes.ReplyText,
 			})
 			deliveredWX = pushed > 0
@@ -235,6 +237,7 @@ func (s *Service) ExecuteTask(ctx context.Context, tenantID, taskID string) (*Ta
 	}
 
 	saveDB := s.store.DB.WithContext(context.WithoutCancel(ctx))
+	metrics.Default.IncSchedulerRun(status == "succeeded")
 	_ = saveDB.Exec(`
 		UPDATE scheduled_task_runs
 		SET session_id = NULLIF(?, '')::uuid,

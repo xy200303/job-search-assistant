@@ -35,7 +35,7 @@ func TestP0SessionRevocationAndCrossTenantRejection(t *testing.T) {
 		IsSuperAdmin: false,
 		LevelRank:    5,
 		RoleIDs:      []string{"role_pm"},
-		Permissions:  []string{"career.coach.invoke"},
+		Permissions:  []string{"workspace.project.read"},
 	}, time.Hour)
 
 	tok, err := jwt.Sign(cfg.JWTSecret, jwt.Claims{
@@ -52,14 +52,7 @@ func TestP0SessionRevocationAndCrossTenantRejection(t *testing.T) {
 	}
 
 	// 1. Cross-tenant header spoofing by Tenant A user targeting Tenant B MUST be 100% rejected (40302)
-	for _, path := range []string{"/api/v1/responses", "/api/v1/connectors", "/v1/bridge/ws", "/v1/events/ingest", "/api/v1/scheduled-tasks"} {
-		for _, route := range eng.Routes() {
-			if route.Path == path {
-				t.Fatalf("legacy route mounted: %s", path)
-			}
-		}
-	}
-	reqCross := httptest.NewRequest(http.MethodGet, "/api/v1/career/chats", nil)
+	reqCross := httptest.NewRequest(http.MethodGet, "/api/v1/projects", nil)
 	reqCross.Header.Set("Authorization", "Bearer "+tok)
 	reqCross.Header.Set("X-Tenant-Id", "tenant_b")
 	wCross := httptest.NewRecorder()

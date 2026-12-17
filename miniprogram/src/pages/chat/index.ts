@@ -1,4 +1,4 @@
-import { mpStreamResponses, previewOrForwardDossier } from '../../api/client';
+import { mpRequest, uploadAttachment, type SandboxFile, mpStreamResponses, previewOrForwardDossier } from '../../api/client';
 import type { MpPendingCard } from '../../components/action-queue/index';
 import { t } from '../../i18n/index';
 import { getMpAuth, getMpTheme } from '../../stores/auth';
@@ -8,10 +8,10 @@ interface MpTurn {
   role: 'user' | 'assistant';
   markdown: string;
   toolSummary?: string;
-  file?: {
+  files?: {
     name: string;
     signedPath: string;
-  };
+  }[];
 }
 
 let deltaBuffer = '';
@@ -21,6 +21,9 @@ Page({
   data: {
     themeClass: '',
     drawerVisible: false,
+    sessionId: '',
+    attachment: null as SandboxFile | null,
+    uploading: false,
     inputValue: '',
     isStreaming: false,
     isRecording: false,
@@ -55,9 +58,10 @@ Page({
   },
 
   onNewChat() {
+    if (this.data.isStreaming || this.data.uploading) return;
     this.setData({
       drawerVisible: false,
-      turns: [],
+      sessionId: '', attachment: null, inputValue: '', turns: [],
       pendingQueue: [],
     });
   },
@@ -75,10 +79,47 @@ Page({
     this.setData({ inputValue: val });
   },
 
-  onResolveAction(e: WechatMiniprogram.CustomEvent<{ id: string; choice: string }>) {
-    const { id } = e.detail;
-    const next = this.data.pendingQueue.filter((it) => it.id !== id);
-    this.setData({ pendingQueue: next });
+  async onResolveAction(e: WechatMiniprogram.CustomEvent<{ id: string; choice: string }>) {
+    const auth = getMpAuth();
+    const { id, choice } = e.detail;
+    const card = this.data.pendingQueue.find(item => item.id === id);
+    if (!auth || !card) return;
+    const { kind, actionId } = card;
+    const next = this.data.pendingQueue.filter(item => item.id !== id);
+    const answers = { ...card.answers, [card.questionId || '']: choice };
+    if (kind === 'ask' && choice !== 'skip' && next.some(item => item.actionId === actionId)) {
+      this.setData({pendingQueue: next.map(item => item.actionId === actionId ? {...item, answers} : item)});
+      return;
+    }
+    try {
+      await mpRequest('/api/v1/sessions/' + encodeURIComponent(this.data.sessionId) + '/actions/' + encodeURIComponent(actionId) + '/resolve', {
+        method:'POST', token:auth.token,
+        data:kind === 'ask' ? {kind, answers, cancelled:choice === 'skip'} :
+          {kind, decision:choice === 'reject' ? 'rejected' : 'approved', remember:choice === 'approve_session'},
+      });
+      this.setData({pendingQueue: this.data.pendingQueue.filter(item => item.actionId !== actionId)});
+    } catch { wx.showToast({title:t('err.network'),icon:'none'}); }
+  },
+
+  onAttach() {
+    if (this.data.uploading || this.data.isStreaming) return;
+    if (this.data.attachment) { this.setData({attachment:null}); return; }
+    const auth = getMpAuth();
+    if (!auth) { wx.navigateTo({ url: '/pages/login/index' }); return; }
+    wx.showActionSheet({
+      itemList:[t('chat.uploadLocalFiles'),t('chat.uploadResume')],
+      success: ({tapIndex}) => wx.chooseMessageFile({
+        count:1, type:'file',
+        success: async ({tempFiles}) => {
+          this.setData({uploading:true});
+          try {
+            const attachment = await uploadAttachment(auth.token,tempFiles[0].path);
+            this.setData({attachment, inputValue:this.data.inputValue || (tapIndex === 1 ? t('chat.resumePrompt') : '')});
+          } catch (err) { wx.showToast({title:err instanceof Error ? err.message : t('err.network'),icon:'none'}); }
+          finally { this.setData({uploading:false}); }
+        },
+      }),
+    });
   },
 
   onStartRecord() {
@@ -110,7 +151,7 @@ Page({
 
   async onSendPrompt(e?: WechatMiniprogram.CustomEvent<{ value?: string }>) {
     const raw = (e?.detail?.value ?? this.data.inputValue).trim();
-    if (!raw || this.data.isStreaming) return;
+    if (!raw || this.data.isStreaming || this.data.uploading) return;
 
     const auth = getMpAuth();
     if (!auth) {
@@ -118,14 +159,15 @@ Page({
       return;
     }
 
+    const file = this.data.attachment;
     const userIdx = this.data.turns.length;
     const aiIdx = userIdx + 1;
-    const userTurn: MpTurn = { id: `u_${Date.now()}`, role: 'user', markdown: raw };
+    const userTurn: MpTurn = { id: `u_${Date.now()}`, role: 'user', markdown: file ? file.name + '\n' + raw : raw };
     const aiTurn: MpTurn = { id: `a_${Date.now()}`, role: 'assistant', markdown: '' };
 
     this.setData({
       inputValue: '',
-      isStreaming: true,
+      attachment: null, isStreaming: true,
       [`turns[${userIdx}]`]: userTurn,
       [`turns[${aiIdx}]`]: aiTurn,
     });
@@ -144,7 +186,7 @@ Page({
 
     mpStreamResponses(
       auth.token,
-      { input: raw, locale: 'zh-CN' },
+      { input: raw, locale: 'zh-CN', perm_mode: 'workspace_edit', session_id: this.data.sessionId, attachments: file ? [file] : [] },
       (delta) => {
         deltaBuffer += delta;
         if (batchTimer === null) {
@@ -156,7 +198,7 @@ Page({
           clearTimeout(batchTimer);
           flushPathSetData();
         }
-        this.setData({ isStreaming: false });
+        this.setData({ isStreaming: false, pendingQueue: [] });
       },
       (errMsg) => {
         if (batchTimer !== null) {
@@ -165,9 +207,21 @@ Page({
         }
         deltaBuffer = '';
         this.setData({
-          isStreaming: false,
+          isStreaming: false, pendingQueue: [],
           [`turns[${aiIdx}].markdown`]: fullText || errMsg,
         });
+      },
+      (frame) => {
+        if (frame.session_id && frame.session_id !== this.data.sessionId) this.setData({sessionId:frame.session_id});
+        const {confirm,ask,deliverable} = frame;
+        const cards: MpPendingCard[] = [];
+        if (confirm) cards.push({kind:'confirm',id:confirm.ticket_id,actionId:confirm.ticket_id,headline:confirm.target_name,subline:confirm.summary,options:[]});
+        if (ask) for (const q of ask.questions) cards.push({
+          kind:'ask',id:ask.ask_id + ':' + q.id,actionId:ask.ask_id,questionId:q.id,headline:q.question,
+          options:q.options.map(o => ({key:o.value,label:o.label})),
+        });
+        if (cards.length) this.setData({pendingQueue:[...this.data.pendingQueue,...cards]});
+        if (deliverable) this.setData({[`turns[${aiIdx}].files`]:[...(this.data.turns[aiIdx]?.files || []),{name:deliverable.name,signedPath:deliverable.signed_url}]});
       },
     );
   },

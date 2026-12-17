@@ -45,10 +45,23 @@ func NewSender(cfg config.SMSConfig) *Sender {
 	}
 }
 
+func (s *Sender) WithEndpoint(endpoint string) *Sender {
+	if s != nil && endpoint != "" {
+		s.endpoint = endpoint
+	}
+	return s
+}
+
 // Enabled is strictly fail-closed: if any of the 6 fields is missing, SMS login MUST be disabled
 // (never fall back to a static/predictable OTP code).
 func (s *Sender) Enabled() bool {
-	return s != nil && s.cfg.Configured()
+	return s != nil &&
+		s.cfg.Enabled &&
+		s.cfg.SecretID != "" &&
+		s.cfg.SecretKey != "" &&
+		s.cfg.SdkAppID != "" &&
+		s.cfg.SignName != "" &&
+		s.cfg.TemplateID != ""
 }
 
 // GenerateSecureCode generates a cryptographically random 6-digit OTP via crypto/rand.

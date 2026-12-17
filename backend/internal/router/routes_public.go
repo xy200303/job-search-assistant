@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/config"
+	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/metrics"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/response"
 	"github.com/gin-gonic/gin"
 )
@@ -13,7 +14,7 @@ import (
 func registerPublicRoutes(r *gin.Engine, ctr *Container) {
 	r.GET("/healthz", handleHealthz)
 	r.GET("/readyz", ctr.handleReadyz)
-	r.GET("/metrics", handleMetrics)
+	r.GET("/metrics", ctr.handleMetrics)
 	r.GET("/api/v1/system/client-version", ctr.handleClientVersion)
 
 	// Password, Self-Registration, SMS OTP & WeChat OAuth2 authentication
@@ -23,18 +24,19 @@ func registerPublicRoutes(r *gin.Engine, ctr *Container) {
 	r.GET("/api/v1/auth/wechat/qrcode", ctr.IAM.WeChatQRCode)
 	r.POST("/api/v1/auth/wechat/callback", ctr.IAM.WeChatCallback)
 	r.POST("/api/v1/auth/wechat/bind", ctr.IAM.WeChatBind)
-	r.POST("/api/v1/auth/sms/send", ctr.IAM.SendSMSCode(ctr.SMSSender))
+	r.POST("/api/v1/auth/sms/send", ctr.IAM.SendSMSCode)
 	r.POST("/api/v1/auth/login/sms", ctr.IAM.LoginBySMS)
 
 	// Unified File Access Entry (/api/v1/files/:file_id?exp=...&sig=...; JWT never enters URL)
 	r.GET("/api/v1/files/:file_id", privatePreview, ctr.File.ServeSignedFile)
+	// Scoped Runbox Sandbox Streaming File Entry (/api/v1/sandbox/file?path=...&tid=...&uid=...&exp=...&sig=...)
 	r.GET("/api/v1/sandbox/file", privatePreview, ctr.File.ServeSignedSandboxFile)
-}
 
-func privatePreview(c *gin.Context) {
-	c.Header("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'")
-	c.Header("X-Content-Type-Options", "nosniff")
-	c.Header("Referrer-Policy", "no-referrer")
+	// 7x24 Proactive Event Webhook (5-Layer HMAC + Anti-Replay + Storm Coalescing + Budget Guard)
+	r.POST("/v1/events/ingest", ctr.EventHub.IngestWebhook)
+
+	// Desktop Electron Reverse Local Tool Bridge (WSS)
+	r.GET("/v1/bridge/ws", ctr.ToolBridge.HandleWS)
 }
 
 func handleHealthz(c *gin.Context) {
@@ -63,8 +65,12 @@ func (ctr *Container) handleReadyz(c *gin.Context) {
 	})
 }
 
-func handleMetrics(c *gin.Context) {
-	c.Data(http.StatusOK, "text/plain; version=0.0.4", []byte("# HELP aether_up Process liveness\n# TYPE aether_up gauge\naether_up 1\n"))
+func (ctr *Container) handleMetrics(c *gin.Context) {
+	var onlineDesktops int64
+	if ctr != nil && ctr.ToolBridge != nil {
+		onlineDesktops = ctr.ToolBridge.OnlineDesktopCount()
+	}
+	c.Data(http.StatusOK, "text/plain; version=0.0.4", []byte(metrics.Default.RenderPrometheus(onlineDesktops)))
 }
 
 func (ctr *Container) handleClientVersion(c *gin.Context) {
@@ -82,4 +88,11 @@ func (ctr *Container) handleClientVersion(c *gin.Context) {
 			"latest_version": ctr.Config.ClientMinApp,
 		},
 	})
+}
+
+func privatePreview(c *gin.Context) {
+	c.Header("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'")
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Header("Referrer-Policy", "no-referrer")
+	c.Next()
 }

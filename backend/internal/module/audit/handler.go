@@ -29,13 +29,15 @@ func (h *Handler) DashboardSummary(c *gin.Context) {
 	}
 	db := h.store.DB.WithContext(c.Request.Context())
 	var todaySpend, monthSpend, balance string
-	var activeConnectors, onlineDevices int64
+	var activeConnectors, onlineDevices, totalEvents, coalescedEvents int64
 
 	_ = db.Raw(`SELECT COALESCE(ROUND(SUM(sale_points), 2)::text, '0.00') FROM llm_usage_logs WHERE tenant_id = ? AND created_at >= date_trunc('day', NOW())`, tid).Scan(&todaySpend).Error
 	_ = db.Raw(`SELECT COALESCE(ROUND(SUM(sale_points), 2)::text, '0.00') FROM llm_usage_logs WHERE tenant_id = ? AND created_at >= date_trunc('month', NOW())`, tid).Scan(&monthSpend).Error
 	_ = db.Raw(`SELECT COALESCE(ROUND(balance_points, 2)::text, '0.00') FROM tenant_wallets WHERE tenant_id = ?`, tid).Scan(&balance).Error
 	_ = db.Raw(`SELECT COUNT(1) FROM mcp_servers WHERE tenant_id = ? AND enabled = TRUE`, tid).Scan(&activeConnectors).Error
 	_ = db.Raw(`SELECT COUNT(1) FROM desktop_devices WHERE tenant_id = ? AND online_status = 'online'`, tid).Scan(&onlineDevices).Error
+	_ = db.Raw(`SELECT COUNT(1) FROM event_logs WHERE tenant_id = ? AND created_at >= date_trunc('month', NOW())`, tid).Scan(&totalEvents).Error
+	_ = db.Raw(`SELECT COUNT(1) FROM event_logs WHERE tenant_id = ? AND status = 'coalesced' AND created_at >= date_trunc('month', NOW())`, tid).Scan(&coalescedEvents).Error
 
 	response.OK(c, gin.H{
 		"today_spend":       todaySpend,
@@ -43,7 +45,7 @@ func (h *Handler) DashboardSummary(c *gin.Context) {
 		"wallet_balance":    balance,
 		"active_connectors": activeConnectors,
 		"online_devices":    onlineDevices,
-		"coalesce_rate_pct": "91.4%",
+		"coalesce_rate_pct": computeCoalesceRatePct(totalEvents, coalescedEvents),
 	})
 }
 
@@ -209,11 +211,12 @@ func (h *Handler) ListDictTypes(c *gin.Context) {
 		ItemCount int64  `json:"item_count" gorm:"column:item_count"`
 	}
 	var list []dictTypeDTO
+	tid, _ := h.access.TenantID(c)
 	_ = h.store.DB.WithContext(c.Request.Context()).Raw(`
 		SELECT t.code, t.name, t.status,
-		       (SELECT COUNT(1) FROM sys_dict_data d WHERE d.type_code = t.code) AS item_count
+		       (SELECT COUNT(1) FROM sys_dict_data d WHERE d.type_code = t.code AND (d.tenant_id IS NULL OR d.tenant_id::text = ?)) AS item_count
 		FROM sys_dict_types t ORDER BY t.code ASC
-	`).Scan(&list).Error
+	`, tid).Scan(&list).Error
 	if list == nil {
 		list = []dictTypeDTO{}
 	}

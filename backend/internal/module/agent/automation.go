@@ -57,10 +57,16 @@ func (s *Service) RunAutomatedTurn(ctx context.Context, in agentcontract.Automat
 	turnCtx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
 
+	clientKind := strings.TrimSpace(in.SourceKind)
+	if clientKind == "" {
+		clientKind = "scheduler"
+	}
+
 	turnSess, err := s.StartStreamTurn(turnCtx, StreamTurnRequest{
-		TraceID:   traceID,
-		TenantID:  in.TenantID,
-		Principal: principal,
+		TraceID:    traceID,
+		TenantID:   in.TenantID,
+		ClientKind: clientKind,
+		Principal:  principal,
 		SessionID: sessID,
 		ProjectID: in.ProjectID,
 		Prompt:    in.Prompt,

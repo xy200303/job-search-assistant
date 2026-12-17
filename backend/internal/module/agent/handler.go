@@ -39,7 +39,7 @@ func (h *Handler) ListProjects(c *gin.Context) {
 		return
 	}
 	p, _ := middleware.GetPrincipal(c)
-	response.OK(c, h.store.ListProjects(c.Request.Context(), tid, p.UserID, p.IsSuperAdmin))
+	response.OK(c, h.store.ListProjects(c.Request.Context(), tid, p.UserID, false))
 }
 
 func (h *Handler) CreateProject(c *gin.Context) {
@@ -74,7 +74,7 @@ func (h *Handler) UpdateProject(c *gin.Context) {
 	p, _ := middleware.GetPrincipal(c)
 	projID := c.Param("id")
 
-	rowTenant := h.store.ProjectTenant(c.Request.Context(), projID, p.UserID, p.IsSuperAdmin)
+	rowTenant := h.store.ProjectTenant(c.Request.Context(), projID, p.UserID, false)
 	if err := h.access.CheckRow(c, rowTenant); err != nil {
 		response.Fail(c, err)
 		return
@@ -102,14 +102,14 @@ func (h *Handler) ListSessions(c *gin.Context) {
 		return
 	}
 	p, _ := middleware.GetPrincipal(c)
-	response.OK(c, h.store.ListSessionsWithMessages(c.Request.Context(), tid, p.UserID, p.IsSuperAdmin))
+	response.OK(c, h.store.ListSessionsWithMessages(c.Request.Context(), tid, p.UserID, false))
 }
 
 func (h *Handler) PatchSession(c *gin.Context) {
 	p, _ := middleware.GetPrincipal(c)
 	sessID := c.Param("id")
 
-	rowTenant := h.store.SessionTenant(c.Request.Context(), sessID, p.UserID, p.IsSuperAdmin)
+	rowTenant := h.store.SessionTenant(c.Request.Context(), sessID, p.UserID, false)
 	if err := h.access.CheckRow(c, rowTenant); err != nil {
 		response.Fail(c, err)
 		return
@@ -132,7 +132,7 @@ func (h *Handler) DeleteSession(c *gin.Context) {
 	p, _ := middleware.GetPrincipal(c)
 	sessID := c.Param("id")
 
-	rowTenant := h.store.SessionTenant(c.Request.Context(), sessID, p.UserID, p.IsSuperAdmin)
+	rowTenant := h.store.SessionTenant(c.Request.Context(), sessID, p.UserID, false)
 	if err := h.access.CheckRow(c, rowTenant); err != nil {
 		response.Fail(c, err)
 		return
@@ -182,7 +182,7 @@ func (h *Handler) ResolveAction(c *gin.Context) {
 
 	if err := h.tools.ResolveConfirm(c.Request.Context(), tid, p.UserID, sessID, actionID, toolhub.ConfirmDecision{
 		Approved: req.Decision == "approved",
-		Remember: req.Remember && sessID != "",
+		Remember: req.Remember,
 		Note:     req.Note,
 	}); err != nil {
 		response.Fail(c, err)
@@ -221,9 +221,15 @@ func (h *Handler) StreamResponses(c *gin.Context) {
 		traceID = "trc_" + strings.ReplaceAll(uuid.NewString(), "-", "")[:12]
 	}
 
+	clientKind := "web"
+	if cl, ok := middleware.GetSessionClaims(c); ok && strings.TrimSpace(cl.Channel) != "" {
+		clientKind = strings.TrimSpace(cl.Channel)
+	}
+
 	streamSess, err := h.svc.StartStreamTurn(c.Request.Context(), StreamTurnRequest{
 		TraceID:       traceID,
 		TenantID:      tid,
+		ClientKind:    clientKind,
 		Principal:     p,
 		SessionID:     req.SessionID,
 		ProjectID:     req.ProjectID,

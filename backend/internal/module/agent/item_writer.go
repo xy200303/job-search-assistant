@@ -237,6 +237,9 @@ func (w *itemWriter) resolveDisplayTool(ctx context.Context, rawName, rawArgs st
 			sourceKind = spec.SourceKind
 		}
 	}
+	if code == toolcontract.ToolResume {
+		displayArgs = ""
+	}
 	return code, title, sourceKind, displayArgs
 }
 

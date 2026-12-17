@@ -70,6 +70,12 @@ func main() {
 	if ctr != nil && ctr.SchedulerSvc != nil {
 		ctr.SchedulerSvc.Start(ctx)
 	}
+	if ctr != nil && ctr.BillingSvc != nil {
+		ctr.BillingSvc.Start(ctx)
+	}
+	if ctr != nil && ctr.AssistantSvc != nil {
+		ctr.AssistantSvc.Start(ctx)
+	}
 
 	go func() {
 		slog.Info("aether-pm-hub server listening",

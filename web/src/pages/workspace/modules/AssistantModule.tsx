@@ -85,9 +85,11 @@ export function AssistantModule() {
     }
     setLoading(true);
     setLoadError(false);
-    void hubApi
-      .listAssistantChannels(accessToken, tenantId)
-      .then((rows) => {
+    void Promise.all([
+      hubApi.listAssistantChannels(accessToken, tenantId),
+      hubApi.getAssistantPolicies(accessToken, tenantId).catch(() => null),
+    ])
+      .then(([rows, pol]) => {
         setChannels(
           rows.map((r) => ({
             id: r.id,
@@ -100,10 +102,33 @@ export function AssistantModule() {
             hasWebhook: r.has_webhook,
           })),
         );
+        if (pol) {
+          setPushHigh(pol.alert_push);
+          setPushSched(pol.report_push);
+          setQuietHours(pol.quiet_hours);
+        }
       })
       .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   }, [accessToken, tenantId]);
+
+  const persistPushPolicies = async (next: {
+    alert_push: boolean;
+    report_push: boolean;
+    quiet_hours: boolean;
+  }) => {
+    setPushHigh(next.alert_push);
+    setPushSched(next.report_push);
+    setQuietHours(next.quiet_hours);
+    if (!accessToken) return;
+    try {
+      await hubApi.updateAssistantPolicies(accessToken, next, tenantId);
+      void message.success(t('common.savedSuccess'));
+    } catch (err: unknown) {
+      void message.error(err instanceof Error ? err.message : t('common.actionFailed'));
+      loadChannels();
+    }
+  };
 
   useEffect(() => {
     loadChannels();
@@ -170,7 +195,8 @@ export function AssistantModule() {
       title: t('assistantPage.policyAlertTitle'),
       desc: t('assistantPage.policyAlertDesc'),
       checked: pushHigh,
-      onChange: setPushHigh,
+      onChange: (val: boolean) =>
+        void persistPushPolicies({ alert_push: val, report_push: pushSched, quiet_hours: quietHours }),
     },
     {
       key: 'sched',
@@ -178,7 +204,8 @@ export function AssistantModule() {
       title: t('assistantPage.policyReportTitle'),
       desc: t('assistantPage.policyReportDesc'),
       checked: pushSched,
-      onChange: setPushSched,
+      onChange: (val: boolean) =>
+        void persistPushPolicies({ alert_push: pushHigh, report_push: val, quiet_hours: quietHours }),
     },
     {
       key: 'quiet',
@@ -186,7 +213,8 @@ export function AssistantModule() {
       title: t('assistantPage.policyQuietTitle'),
       desc: t('assistantPage.policyQuietDesc'),
       checked: quietHours,
-      onChange: setQuietHours,
+      onChange: (val: boolean) =>
+        void persistPushPolicies({ alert_push: pushHigh, report_push: pushSched, quiet_hours: val }),
     },
   ];
 
@@ -410,7 +438,6 @@ export function AssistantModule() {
                           checked={item.checked}
                           onChange={(val) => {
                             item.onChange(val);
-                            void message.success(t('common.savedSuccess'));
                           }}
                         />
                       </Flex>

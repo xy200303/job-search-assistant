@@ -135,6 +135,7 @@ export interface ConnectorDTO {
     status: 'valid' | 'expired';
     bound_at: string;
   } | null;
+  role_policies?: Record<string, 'allow' | 'read_only' | 'deny'>;
   endpoint_url: string;
   transport: string;
   has_mcp: boolean;
@@ -179,6 +180,12 @@ export interface AssistantChannelDTO {
   status: 'connected' | 'paused';
   today_pushed: number;
   has_webhook?: boolean;
+}
+
+export interface AssistantPushPolicyDTO {
+  alert_push: boolean;
+  report_push: boolean;
+  quiet_hours: boolean;
 }
 
 export interface ScheduledTaskDTO {
@@ -269,14 +276,16 @@ export const hubApi = {
       body: { phone, password, channel: 'web' },
     }),
 
-  sendLoginSms: (phone: string) =>
+  sendSmsCode: (phone: string) =>
     hubRequest<{ cooldown_seconds: number }>('/api/v1/auth/sms/send', {
-      method: 'POST', body: { phone },
+      method: 'POST',
+      body: { phone },
     }),
 
-  loginSms: (phone: string, code: string) =>
+  loginBySms: (phone: string, code: string) =>
     hubRequest<LoginResponseDTO>('/api/v1/auth/login/sms', {
-      method: 'POST', body: { phone, code },
+      method: 'POST',
+      body: { phone, code, channel: 'web' },
     }),
 
   registerAccount: (payload: {
@@ -611,6 +620,24 @@ export const hubApi = {
       tenantId,
     }),
 
+  getAssistantPolicies: (accessToken: string, tenantId?: string) =>
+    hubRequest<AssistantPushPolicyDTO>('/api/v1/assistants/policies', {
+      accessToken,
+      tenantId,
+    }),
+
+  updateAssistantPolicies: (
+    accessToken: string,
+    payload: AssistantPushPolicyDTO,
+    tenantId?: string,
+  ) =>
+    hubRequest<AssistantPushPolicyDTO>('/api/v1/assistants/policies', {
+      method: 'PUT',
+      accessToken,
+      tenantId,
+      body: payload,
+    }),
+
   listScheduledTasks: (accessToken: string, tenantId?: string) =>
     hubRequest<ScheduledTaskDTO[]>('/api/v1/scheduled-tasks', { accessToken, tenantId }),
 
@@ -713,6 +740,7 @@ export const hubApi = {
         scope_id: string;
         scope_name: string;
         monthly_limit: string;
+        used_this_month?: string;
         enabled: boolean;
       }>;
     }>('/api/v1/admin/billing/quotas', { accessToken, tenantId }),
@@ -729,8 +757,16 @@ export const hubApi = {
       body: payload,
     }),
 
+  toggleQuota: (accessToken: string, id: string, enabled: boolean, tenantId?: string) =>
+    hubRequest<{ id: string; enabled: boolean }>(`/api/v1/admin/billing/quotas/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      accessToken,
+      tenantId,
+      body: { enabled },
+    }),
+
   deleteQuota: (accessToken: string, id: string, tenantId?: string) =>
-    hubRequest<{ deleted: boolean }>(`/api/v1/admin/billing/quotas/${id}`, {
+    hubRequest<{ deleted: boolean }>(`/api/v1/admin/billing/quotas/${encodeURIComponent(id)}`, {
       method: 'DELETE',
       accessToken,
       tenantId,
@@ -761,10 +797,27 @@ export const hubApi = {
     }),
 
   updateTenantStatus: (accessToken: string, id: string, status: 'active' | 'suspended') =>
-    hubRequest<{ status: string }>(`/api/v1/platform/tenants/${id}/status`, {
+    hubRequest<{ status: string }>(`/api/v1/platform/tenants/${encodeURIComponent(id)}/status`, {
       method: 'PATCH',
       accessToken,
       body: { status },
+    }),
+
+  updateTenant: (
+    accessToken: string,
+    id: string,
+    payload: { name: string; plan_code: string; daily_auto_cap: string },
+  ) =>
+    hubRequest<{ updated: boolean }>(`/api/v1/platform/tenants/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      accessToken,
+      body: payload,
+    }),
+
+  deleteTenant: (accessToken: string, id: string) =>
+    hubRequest<{ deleted: boolean }>(`/api/v1/platform/tenants/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      accessToken,
     }),
 
   grantTenantWallet: (
@@ -827,6 +880,12 @@ export const hubApi = {
       body: payload,
     }),
 
+  deletePlatformSysConfig: (accessToken: string, key: string) =>
+    hubRequest<{ deleted: boolean }>(`/api/v1/admin/sys-configs/${encodeURIComponent(key)}`, {
+      method: 'DELETE',
+      accessToken,
+    }),
+
   listDictTypes: (accessToken: string, tenantId?: string) =>
     hubRequest<
       Array<{
@@ -836,6 +895,38 @@ export const hubApi = {
         item_count: number;
       }>
     >('/api/v1/admin/dicts/types', { accessToken, tenantId }),
+
+  createDictType: (
+    accessToken: string,
+    payload: { code: string; name: string; status?: string },
+    tenantId?: string,
+  ) =>
+    hubRequest<{ code: string }>('/api/v1/admin/dicts/types', {
+      method: 'POST',
+      accessToken,
+      tenantId,
+      body: payload,
+    }),
+
+  updateDictType: (
+    accessToken: string,
+    code: string,
+    payload: { name: string; status?: string },
+    tenantId?: string,
+  ) =>
+    hubRequest<{ updated: boolean }>(`/api/v1/admin/dicts/types/${encodeURIComponent(code)}`, {
+      method: 'PUT',
+      accessToken,
+      tenantId,
+      body: payload,
+    }),
+
+  deleteDictType: (accessToken: string, code: string, tenantId?: string) =>
+    hubRequest<{ deleted: boolean }>(`/api/v1/admin/dicts/types/${encodeURIComponent(code)}`, {
+      method: 'DELETE',
+      accessToken,
+      tenantId,
+    }),
 
   listDictItems: (accessToken: string, code: string, tenantId?: string) =>
     hubRequest<
@@ -848,6 +939,50 @@ export const hubApi = {
         is_tenant: boolean;
       }>
     >(`/api/v1/admin/dicts/${encodeURIComponent(code)}/items`, { accessToken, tenantId }),
+
+  createDictItem: (
+    accessToken: string,
+    code: string,
+    payload: { label: string; value: string; sort_order: number; tag_color: string },
+    scope: 'platform' | 'tenant' = 'tenant',
+    tenantId?: string,
+  ) =>
+    hubRequest<{ id: string; is_tenant: boolean }>(
+      `/api/v1/admin/dicts/${encodeURIComponent(code)}/items?scope=${scope}`,
+      {
+        method: 'POST',
+        accessToken,
+        tenantId,
+        body: payload,
+      },
+    ),
+
+  updateDictItem: (
+    accessToken: string,
+    code: string,
+    id: string,
+    payload: { label: string; value: string; sort_order: number; tag_color: string },
+    tenantId?: string,
+  ) =>
+    hubRequest<{ updated: boolean }>(
+      `/api/v1/admin/dicts/${encodeURIComponent(code)}/items/${encodeURIComponent(id)}`,
+      {
+        method: 'PUT',
+        accessToken,
+        tenantId,
+        body: payload,
+      },
+    ),
+
+  deleteDictItem: (accessToken: string, code: string, id: string, tenantId?: string) =>
+    hubRequest<{ deleted: boolean }>(
+      `/api/v1/admin/dicts/${encodeURIComponent(code)}/items/${encodeURIComponent(id)}`,
+      {
+        method: 'DELETE',
+        accessToken,
+        tenantId,
+      },
+    ),
 
   listOrgUnits: (accessToken: string, tenantId?: string) =>
     hubRequest<
@@ -871,6 +1006,26 @@ export const hubApi = {
       accessToken,
       tenantId,
       body: payload,
+    }),
+
+  updateOrgUnit: (
+    accessToken: string,
+    id: string,
+    payload: { parent_id?: string | null; code: string; name: string; unit_type: string; sort_order?: number },
+    tenantId?: string,
+  ) =>
+    hubRequest<{ updated: boolean }>(`/api/v1/admin/org-units/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      accessToken,
+      tenantId,
+      body: payload,
+    }),
+
+  deleteOrgUnit: (accessToken: string, id: string, tenantId?: string) =>
+    hubRequest<{ deleted: boolean }>(`/api/v1/admin/org-units/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      accessToken,
+      tenantId,
     }),
 
   listPosts: (accessToken: string, tenantId?: string) =>
@@ -897,13 +1052,35 @@ export const hubApi = {
       body: payload,
     }),
 
+  updatePost: (
+    accessToken: string,
+    id: string,
+    payload: { code: string; name: string; sort_order: number; status?: string },
+    tenantId?: string,
+  ) =>
+    hubRequest<{ updated: boolean }>(`/api/v1/admin/posts/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      accessToken,
+      tenantId,
+      body: payload,
+    }),
+
+  deletePost: (accessToken: string, id: string, tenantId?: string) =>
+    hubRequest<{ deleted: boolean }>(`/api/v1/admin/posts/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      accessToken,
+      tenantId,
+    }),
+
   listUsers: (accessToken: string, tenantId?: string) =>
     hubRequest<{
       list: Array<{
         id: string;
         phone: string;
         name: string;
+        primary_org_id?: string;
         org_name: string;
+        role_ids?: string[];
         roles: string[];
         status: 'active' | 'disabled';
         created_at: string;
@@ -921,6 +1098,32 @@ export const hubApi = {
       accessToken,
       tenantId,
       body: payload,
+    }),
+
+  updateUser: (
+    accessToken: string,
+    id: string,
+    payload: {
+      phone?: string;
+      name?: string;
+      primary_org_id?: string;
+      status?: 'active' | 'disabled';
+      role_ids?: string[];
+    },
+    tenantId?: string,
+  ) =>
+    hubRequest<{ updated: boolean }>(`/api/v1/admin/users/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      accessToken,
+      tenantId,
+      body: payload,
+    }),
+
+  deleteUser: (accessToken: string, id: string, tenantId?: string) =>
+    hubRequest<{ deleted: boolean }>(`/api/v1/admin/users/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      accessToken,
+      tenantId,
     }),
 
   resetUserPassword: (accessToken: string, userId: string, newPassword?: string, tenantId?: string) =>
@@ -957,6 +1160,26 @@ export const hubApi = {
       body: payload,
     }),
 
+  updateRole: (
+    accessToken: string,
+    id: string,
+    payload: { name: string; data_scope: string; level_rank: number },
+    tenantId?: string,
+  ) =>
+    hubRequest<{ updated: boolean }>(`/api/v1/admin/roles/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      accessToken,
+      tenantId,
+      body: payload,
+    }),
+
+  deleteRole: (accessToken: string, id: string, tenantId?: string) =>
+    hubRequest<{ deleted: boolean }>(`/api/v1/admin/roles/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      accessToken,
+      tenantId,
+    }),
+
   updateRolePermissions: (accessToken: string, roleId: string, permissions: string[], tenantId?: string) =>
     hubRequest<{ updated: boolean }>(`/api/v1/admin/roles/${encodeURIComponent(roleId)}/permissions`, {
       method: 'PUT',
@@ -978,6 +1201,41 @@ export const hubApi = {
       }>;
       total: number;
     }>('/api/v1/admin/audit/operations?page=1&page_size=100', { accessToken, tenantId }),
+
+  listToolAudits: (accessToken: string, tenantId?: string) =>
+    hubRequest<{
+      list: Array<{
+        id: string;
+        operator: string;
+        target_kind: string;
+        target_name: string;
+        tool_name: string;
+        is_write: boolean;
+        confirm_ticket_id: string;
+        args_summary: string;
+        result_summary: string;
+        duration_ms: number;
+        ok: boolean;
+        created_at: string;
+      }>;
+      total: number;
+    }>('/api/v1/admin/audit/tools?page=1&page_size=100', { accessToken, tenantId }),
+
+  listConfirmTickets: (accessToken: string, tenantId?: string) =>
+    hubRequest<{
+      list: Array<{
+        id: string;
+        operator: string;
+        target_kind: string;
+        target_name: string;
+        tool_name: string;
+        risk_level: string;
+        summary: string;
+        status: string;
+        created_at: string;
+      }>;
+      total: number;
+    }>('/api/v1/admin/audit/tickets?page=1&page_size=100', { accessToken, tenantId }),
 
   listWorkspaceModels: (accessToken: string, tenantId?: string) =>
     hubRequest<
@@ -1250,6 +1508,41 @@ export const hubApi = {
       body: { authorized_dirs: authorizedDirs },
     }),
 
+  registerDesktopDevice: (
+    accessToken: string,
+    payload: { name: string; owner: string; fingerprint: string; authorized_dirs: string[] },
+    tenantId?: string,
+  ) =>
+    hubRequest<{ id: string }>('/api/v1/admin/connectors/devices', {
+      method: 'POST',
+      accessToken,
+      tenantId,
+      body: payload,
+    }),
+
+  toggleDesktopDeviceStatus: (
+    accessToken: string,
+    deviceId: string,
+    status: 'online' | 'paused' | 'offline',
+    tenantId?: string,
+  ) =>
+    hubRequest<{ id: string; status: string }>(
+      `/api/v1/admin/connectors/devices/${encodeURIComponent(deviceId)}/status`,
+      {
+        method: 'PATCH',
+        accessToken,
+        tenantId,
+        body: { status },
+      },
+    ),
+
+  deleteDesktopDevice: (accessToken: string, deviceId: string, tenantId?: string) =>
+    hubRequest<{ deleted: boolean }>(`/api/v1/admin/connectors/devices/${encodeURIComponent(deviceId)}`, {
+      method: 'DELETE',
+      accessToken,
+      tenantId,
+    }),
+
   registerAdminConnector: (
     accessToken: string,
     payload: {
@@ -1275,6 +1568,45 @@ export const hubApi = {
         body: payload,
       },
     ),
+
+  updateAdminConnector: (
+    accessToken: string,
+    id: string,
+    payload: {
+      name: string;
+      target_system_url: string;
+      user_auth_mode: string;
+      endpoint_url: string;
+      transport: string;
+      has_mcp: boolean;
+      has_event_stream: boolean;
+      event_window_sec: number;
+      auth_secret?: string;
+    },
+    tenantId?: string,
+  ) =>
+    hubRequest<{ updated: boolean; probe_warning?: string }>(
+      `/api/v1/admin/connectors/mcp/${encodeURIComponent(id)}`,
+      {
+        method: 'PUT',
+        accessToken,
+        tenantId,
+        body: payload,
+      },
+    ),
+
+  updateConnectorRolePolicies: (
+    accessToken: string,
+    id: string,
+    rolePolicies: Record<string, 'allow' | 'read_only' | 'deny'>,
+    tenantId?: string,
+  ) =>
+    hubRequest<{ saved: boolean }>(`/api/v1/admin/connectors/mcp/${encodeURIComponent(id)}/policies`, {
+      method: 'PUT',
+      accessToken,
+      tenantId,
+      body: { role_policies: rolePolicies },
+    }),
 
   listAdminConnectors: (accessToken: string, tenantId?: string) =>
     hubRequest<ConnectorDTO[]>('/api/v1/admin/connectors/mcp', { accessToken, tenantId }),
@@ -1313,6 +1645,52 @@ export const hubApi = {
         enabled: boolean;
       }>
     >('/api/v1/connectors/event-rules', { accessToken, tenantId }),
+
+  createEventRule: (
+    accessToken: string,
+    payload: {
+      source_code: string;
+      pattern: string;
+      min_severity: string;
+      action_mode: string;
+      window_sec: number;
+      enabled?: boolean;
+    },
+    tenantId?: string,
+  ) =>
+    hubRequest<{ id: string }>('/api/v1/admin/events/rules', {
+      method: 'POST',
+      accessToken,
+      tenantId,
+      body: payload,
+    }),
+
+  updateEventRule: (
+    accessToken: string,
+    id: string,
+    payload: {
+      source_code?: string;
+      pattern?: string;
+      min_severity?: string;
+      action_mode?: string;
+      window_sec?: number;
+      enabled?: boolean;
+    },
+    tenantId?: string,
+  ) =>
+    hubRequest<{ updated: boolean }>(`/api/v1/admin/events/rules/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      accessToken,
+      tenantId,
+      body: payload,
+    }),
+
+  deleteEventRule: (accessToken: string, id: string, tenantId?: string) =>
+    hubRequest<{ deleted: boolean }>(`/api/v1/admin/events/rules/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      accessToken,
+      tenantId,
+    }),
 
   listEventLogs: (accessToken: string, tenantId?: string) =>
     hubRequest<{

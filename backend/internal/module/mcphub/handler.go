@@ -89,6 +89,26 @@ func (h *Handler) ListWorkspaceConnectors(c *gin.Context) {
 		credMap[cr.ConnectorCode] = cr
 	}
 
+	type polRow struct {
+		ConnectorID string `gorm:"column:connector_id"`
+		RoleCode    string `gorm:"column:role_code"`
+		AccessMode  string `gorm:"column:access_mode"`
+	}
+	var pols []polRow
+	_ = db.Raw(`
+		SELECT rap.resource_id::text AS connector_id, r.code AS role_code, rap.access_mode
+		FROM role_ai_policies rap
+		JOIN sys_roles r ON r.id = rap.role_id
+		WHERE rap.tenant_id = ? AND rap.resource_type = 'mcp'
+	`, tid).Scan(&pols).Error
+	polMap := make(map[string]map[string]string)
+	for _, pr := range pols {
+		if polMap[pr.ConnectorID] == nil {
+			polMap[pr.ConnectorID] = make(map[string]string)
+		}
+		polMap[pr.ConnectorID][pr.RoleCode] = pr.AccessMode
+	}
+
 	out := make([]map[string]any, 0, len(rows))
 	for _, r := range rows {
 		var scopes []any
@@ -110,6 +130,10 @@ func (h *Handler) ListWorkspaceConnectors(c *gin.Context) {
 				"bound_at":     cr.BoundAt,
 			}
 		}
+		rolePolicies := polMap[r.ID]
+		if rolePolicies == nil {
+			rolePolicies = map[string]string{}
+		}
 		out = append(out, map[string]any{
 			"id":                r.ID,
 			"code":              r.Code,
@@ -120,6 +144,7 @@ func (h *Handler) ListWorkspaceConnectors(c *gin.Context) {
 			"auth_scopes":       scopes,
 			"discovered_tools":  discoveredTools,
 			"my_credential":     myCred,
+			"role_policies":     rolePolicies,
 			"endpoint_url":      r.EndpointURL,
 			"transport":         r.Transport,
 			"has_mcp":           r.HasMcp,

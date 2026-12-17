@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"sync"
 	"time"
 
@@ -95,6 +96,75 @@ func (s *Store) PopEphemeral(ctx context.Context, key string) (string, error) {
 		return "", redis.Nil
 	}
 	return ent.raw, nil
+}
+
+// GetEphemeral reads a short-lived value without deleting it.
+func (s *Store) GetEphemeral(ctx context.Context, key string) (string, error) {
+	if s.rdb != nil {
+		return s.rdb.Get(ctx, key).Result()
+	}
+	s.mu.RLock()
+	ent, ok := s.mem[key]
+	s.mu.RUnlock()
+	if !ok || time.Now().After(ent.expiresAt) {
+		return "", redis.Nil
+	}
+	return ent.raw, nil
+}
+
+// ExistsEphemeral checks whether a short-lived cooldown/lock key is still active.
+func (s *Store) ExistsEphemeral(ctx context.Context, key string) (bool, error) {
+	if s.rdb != nil {
+		n, err := s.rdb.Exists(ctx, key).Result()
+		return n > 0, err
+	}
+	s.mu.RLock()
+	ent, ok := s.mem[key]
+	s.mu.RUnlock()
+	return ok && time.Now().Before(ent.expiresAt), nil
+}
+
+// IncrEphemeral increments an integer counter key and assigns `ttl` when created.
+func (s *Store) IncrEphemeral(ctx context.Context, key string, ttl time.Duration) (int64, error) {
+	if s.rdb != nil {
+		n, err := s.rdb.Incr(ctx, key).Result()
+		if err != nil {
+			return 0, err
+		}
+		if n == 1 {
+			_ = s.rdb.Expire(ctx, key, ttl).Err()
+		}
+		return n, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := time.Now()
+	ent, ok := s.mem[key]
+	var cur int64
+	exp := now.Add(ttl)
+	if ok && now.Before(ent.expiresAt) {
+		cur, _ = strconv.ParseInt(ent.raw, 10, 64)
+		exp = ent.expiresAt
+	}
+	cur++
+	s.mem[key] = memEntry{raw: strconv.FormatInt(cur, 10), expiresAt: exp}
+	return cur, nil
+}
+
+// DelEphemeral deletes one or more ephemeral keys.
+func (s *Store) DelEphemeral(ctx context.Context, keys ...string) error {
+	if len(keys) == 0 {
+		return nil
+	}
+	if s.rdb != nil {
+		return s.rdb.Del(ctx, keys...).Err()
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, k := range keys {
+		delete(s.mem, k)
+	}
+	return nil
 }
 
 func sessionKey(channel, userID, jti string) string {

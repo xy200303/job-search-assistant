@@ -351,7 +351,7 @@ function PreviewContentBody({ doc }: { doc: PreviewFileTarget }) {
           <article className="dsh-preview-paper">
             {upperExt === 'MD' || upperExt === 'MARKDOWN' ? (
               <div className="workspace-markdown">
-                <XMarkdown content={textData} escapeRawHtml dompurifyConfig={{ FORBID_TAGS: ['img', 'svg', 'video', 'audio', 'iframe', 'style'], FORBID_ATTR: ['style', 'srcset'] }} />
+                <XMarkdown content={textData} />
               </div>
             ) : (
               <pre

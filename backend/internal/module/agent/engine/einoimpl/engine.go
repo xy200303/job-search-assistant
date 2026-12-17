@@ -164,7 +164,7 @@ func (e *EinoEngine) ExecuteTurn(ctx context.Context, in engine.TurnInput, cb *e
 
 	agentCfg := &adk.ChatModelAgentConfig{
 		Name:          "aether-pm-hub-agent",
-		Description:   "物业业务中枢智能体",
+		Description:   "求职智能助手",
 		Instruction:   in.Instruction,
 		Model:         chatModel,
 		MaxIterations: maxIterations,

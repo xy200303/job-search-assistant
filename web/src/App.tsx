@@ -5,15 +5,10 @@ import { type ReactNode, lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthPage } from '@/pages/login/AuthPage';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { useChatStore } from '@/stores/useChatStore';
 import { buildAntdTheme } from '@/theme/antdTheme';
 
-const CareerLayout = lazy(() => import('@/pages/career/CareerLayout'));
-const CareerOverviewPage = lazy(() => import('@/pages/career/CareerOverviewPage'));
-const CareerResumePage = lazy(() => import('@/pages/career/CareerResumePage'));
-const CareerRecommendationsPage = lazy(() => import('@/pages/career/CareerRecommendationsPage'));
-const CareerNetworkPage = lazy(() => import('@/pages/career/CareerNetworkPage'));
-const CareerAssessmentPage = lazy(() => import('@/pages/career/CareerAssessmentPage'));
-const CareerCoachPage = lazy(() => import('@/pages/career/CareerCoachPage'));
+const WorkspaceLayout = lazy(() => import('@/pages/workspace/WorkspaceLayout'));
 const AdminLayout = lazy(() => import('@/pages/admin/AdminLayout'));
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -51,9 +46,14 @@ function PublicOnlyAuth({ mode }: { mode: 'login' | 'register' }) {
 }
 
 export function App() {
+  const ready = useAuthStore((s) => s.ready);
   const locale = useAuthStore((s) => s.locale);
   const colorScheme = useAuthStore((s) => s.colorScheme);
+  const accessToken = useAuthStore((s) => s.accessToken);
+  const tenantId = useAuthStore((s) => s.tenantId);
   const bootstrapAuth = useAuthStore((s) => s.bootstrapAuth);
+  const hydrateFromBackend = useChatStore((s) => s.hydrateFromBackend);
+  const resetWorkspaceData = useChatStore((s) => s.resetWorkspaceData);
 
   useEffect(() => {
     document.documentElement.style.colorScheme = colorScheme;
@@ -63,6 +63,15 @@ export function App() {
   useEffect(() => {
     void bootstrapAuth();
   }, [bootstrapAuth]);
+
+  useEffect(() => {
+    if (!ready) return;
+    if (accessToken) {
+      void hydrateFromBackend(accessToken, tenantId);
+    } else {
+      resetWorkspaceData();
+    }
+  }, [ready, accessToken, tenantId, hydrateFromBackend, resetWorkspaceData]);
 
   return (
     <ConfigProvider locale={locale === 'en-US' ? enUS : zhCN} theme={buildAntdTheme(colorScheme)}>
@@ -76,17 +85,10 @@ export function App() {
                 path="/"
                 element={
                   <RequireAuth>
-                    <CareerLayout />
+                    <WorkspaceLayout />
                   </RequireAuth>
                 }
-              >
-                <Route index element={<CareerOverviewPage />} />
-                <Route path="resume" element={<CareerResumePage />} />
-                <Route path="recommendations" element={<CareerRecommendationsPage />} />
-                <Route path="network" element={<CareerNetworkPage />} />
-                <Route path="assessment" element={<CareerAssessmentPage />} />
-                <Route path="coach" element={<CareerCoachPage />} />
-              </Route>
+              />
               <Route
                 path="/admin/*"
                 element={

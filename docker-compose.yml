@@ -71,7 +71,6 @@ services:
         NODE_IMAGE: ${NODE_IMAGE:-node:24-alpine}
         GO_IMAGE: ${GO_IMAGE:-golang:1.26-alpine}
         GOPROXY: ${GOPROXY:-https://proxy.golang.org,direct}
-        PIP_INDEX_URL: ${BUILD_PIP_INDEX_URL:-https://pypi.org/simple}
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}

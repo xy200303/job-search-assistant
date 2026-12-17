@@ -1,92 +1,10 @@
-.login-page {
-  min-height: 100vh;
-  padding: 32rpx 30rpx 64rpx;
-  background: var(--c-paper);
-}
-
-.login-hero {
-  padding: 34rpx 32rpx 38rpx;
-  border-radius: 32rpx;
-  background: var(--c-rail);
-  color: var(--c-rail-ink);
-}
-
-.login-brand {
-  display: flex;
-  align-items: center;
-  gap: 20rpx;
-}
-
-.login-mark {
-  display: flex;
-  width: 72rpx;
-  height: 72rpx;
-  flex: 0 0 72rpx;
-  align-items: center;
-  justify-content: center;
-  border-radius: 20rpx;
-  background: var(--c-accent);
-  color: var(--c-rail-deep);
-  font-family: var(--font-serif);
-  font-size: 38rpx;
-  font-weight: 600;
-}
-
-.login-brand-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 4rpx;
-}
-
-.login-brand-name {
-  font-family: var(--font-serif);
+.login-head {
   font-size: 36rpx;
   font-weight: 600;
-  line-height: 1.25;
+  margin-bottom: 28rpx;
+  color: var(--td-text-color-primary);
 }
 
-.login-brand-tag {
-  color: var(--c-rail-soft);
-  font-size: 22rpx;
-  line-height: 1.3;
-}
-
-.login-hero-title {
-  margin-top: 46rpx;
-  font-family: var(--font-serif);
-  font-size: 58rpx;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.login-hero-sub {
-  max-width: 560rpx;
-  margin-top: 16rpx;
-  color: var(--c-rail-soft);
-  font-size: 26rpx;
-  line-height: 1.75;
-}
-
-.login-card {
-  margin-top: 26rpx;
-  padding: 32rpx;
-  border: 1rpx solid var(--c-line);
-  border-radius: 32rpx;
-  background: var(--c-surface);
-}
-
-.login-input {
-  margin-bottom: 20rpx;
-}
-
-.login-submit {
-  margin-top: 10rpx;
-}
-
-.login-hint {
-  margin-top: 24rpx;
-  color: var(--c-ink-muted);
-  font-size: 23rpx;
-  line-height: 1.65;
-  text-align: center;
+.login-actions {
+  margin-top: 32rpx;
 }

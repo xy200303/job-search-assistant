@@ -292,7 +292,7 @@ func (r *Runtime) runReadImage(ctx context.Context, inv Invocation) (any, error)
 		if r.files == nil {
 			return nil, fmt.Errorf("统一文件服务未装配")
 		}
-		meta, b, err := r.files.ReadFile(ctx, inv.TenantID, fileID)
+		meta, b, err := r.files.ReadFile(ctx, inv.TenantID, inv.UserID, fileID)
 		if err != nil {
 			return nil, err
 		}

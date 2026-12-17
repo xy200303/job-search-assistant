@@ -112,7 +112,7 @@ func (h *Handler) CreateChannel(c *gin.Context) {
 	}
 
 	if req.VerifyNow && h.svc != nil {
-		if vErr := h.svc.SendWebhookMarkdown(c.Request.Context(), cleanWebhook, "物业智能体 · 新通道接入成功", "通道绑定", "已成功绑定企微机器人通道「**"+strings.TrimSpace(req.Name)+"**」。"); vErr != nil {
+		if vErr := h.svc.SendWebhookMarkdown(c.Request.Context(), cleanWebhook, "求职智能助手 · 新通道接入成功", "通道绑定", "已成功绑定企微机器人通道「**"+strings.TrimSpace(req.Name)+"**」。"); vErr != nil {
 			response.Fail(c, errs.New(http.StatusBadGateway, 50202, "err.assistant.webhook_failed", vErr.Error(), nil))
 			return
 		}
@@ -211,4 +211,37 @@ func (h *Handler) DeleteChannel(c *gin.Context) {
 	}
 	_ = h.store.DB.WithContext(c.Request.Context()).Exec(`DELETE FROM assistant_channels WHERE id = ? AND tenant_id = ?`, chID, rowTenant).Error
 	response.OK(c, gin.H{"deleted": true})
+}
+
+func (h *Handler) GetPolicies(c *gin.Context) {
+	tid, err := h.access.TenantID(c)
+	if err != nil {
+		response.Fail(c, err)
+		return
+	}
+	if h.svc == nil {
+		response.OK(c, assistantcontract.PushPolicy{AlertPush: true, ReportPush: true, QuietHours: true})
+		return
+	}
+	response.OK(c, h.svc.GetPushPolicy(c.Request.Context(), tid))
+}
+
+func (h *Handler) UpdatePolicies(c *gin.Context) {
+	tid, err := h.access.TenantID(c)
+	if err != nil {
+		response.Fail(c, err)
+		return
+	}
+	var req assistantcontract.PushPolicy
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Fail(c, errs.New(http.StatusBadRequest, 40001, "err.param", err.Error(), nil))
+		return
+	}
+	if h.svc != nil {
+		if err := h.svc.SavePushPolicy(c.Request.Context(), tid, req); err != nil {
+			response.Fail(c, err)
+			return
+		}
+	}
+	response.OK(c, req)
 }

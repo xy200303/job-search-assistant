@@ -6,10 +6,9 @@ import { type ChartCssPalette, readChartCssPalette } from '@/theme/antdTheme';
 export interface EChartProps {
   buildOption: (palette: ChartCssPalette) => echarts.EChartsOption;
   height?: number;
-  onNodeClick?: (id: string) => void;
 }
 
-export function EChart({ buildOption, height = 280, onNodeClick }: EChartProps) {
+export function EChart({ buildOption, height = 280 }: EChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const colorScheme = useAuthStore((s) => s.colorScheme);
   const locale = useAuthStore((s) => s.locale);
@@ -23,14 +22,6 @@ export function EChart({ buildOption, height = 280, onNodeClick }: EChartProps) 
       const palette = readChartCssPalette(el);
       instance.setOption(buildOption(palette), true);
     };
-    const handleClick = (params: unknown) => {
-      if (!onNodeClick) return;
-      const event = params as { dataType?: string; data?: { id?: unknown } };
-      if (event.dataType === 'node' && typeof event.data?.id === 'string') {
-        onNodeClick(event.data.id);
-      }
-    };
-    if (onNodeClick) instance.on('click', handleClick);
     // Defer one frame so Ant Design 6 CSS variables on documentElement are up to date after theme switch
     const raf = requestAnimationFrame(applyOption);
 
@@ -39,10 +30,9 @@ export function EChart({ buildOption, height = 280, onNodeClick }: EChartProps) 
     return () => {
       cancelAnimationFrame(raf);
       observer.disconnect();
-      if (onNodeClick) instance.off('click', handleClick);
       instance.dispose();
     };
-  }, [buildOption, colorScheme, locale, onNodeClick]);
+  }, [buildOption, colorScheme, locale]);
 
   return <div ref={containerRef} style={{ width: '100%', height }} />;
 }

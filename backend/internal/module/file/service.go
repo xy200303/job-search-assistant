@@ -255,8 +255,8 @@ func (s *Service) ArchiveToDossier(ctx context.Context, in filecontract.ArchiveD
 	// Idempotency check: if `file_id` is already archived in `dossier_files` for this tenant, return existing row
 	var existingID string
 	_ = s.store.DB.WithContext(ctx).Raw(`
-		SELECT id::text FROM dossier_files WHERE tenant_id = ? AND file_id::text = ? LIMIT 1
-	`, in.TenantID, fileID).Scan(&existingID).Error
+		SELECT id::text FROM dossier_files WHERE tenant_id = ? AND user_id = ? AND file_id::text = ? LIMIT 1
+	`, in.TenantID, in.UserID, fileID).Scan(&existingID).Error
 	if existingID != "" {
 		return s.loadDossierByID(ctx, in.TenantID, existingID)
 	}
@@ -273,8 +273,8 @@ func (s *Service) ArchiveToDossier(ctx context.Context, in filecontract.ArchiveD
 	_ = s.store.DB.WithContext(ctx).Raw(`
 		SELECT id::text AS id, storage, storage_key, name, mime_type, size_bytes
 		FROM upload_files
-		WHERE tenant_id = ? AND id::text = ?
-	`, in.TenantID, fileID).Scan(&u).Error
+		WHERE tenant_id = ? AND user_id = ? AND id::text = ?
+	`, in.TenantID, in.UserID, fileID).Scan(&u).Error
 	if u.ID == "" {
 		return nil, errs.New(http.StatusNotFound, 40400, "err.file.not_found", "待归档文件不存在或无权访问", nil)
 	}
@@ -428,7 +428,7 @@ func (s *Service) SaveFile(ctx context.Context, in filecontract.SaveInput) (*fil
 	}, nil
 }
 
-func (s *Service) ReadFile(ctx context.Context, tenantID, fileID string) (*filecontract.FileMeta, []byte, error) {
+func (s *Service) ReadFile(ctx context.Context, tenantID, userID, fileID string) (*filecontract.FileMeta, []byte, error) {
 	if s.store == nil || s.store.DB == nil {
 		return nil, nil, errs.New(404, 40400, "err.file.not_found", "文件存储未就绪", nil)
 	}
@@ -451,8 +451,8 @@ func (s *Service) ReadFile(ctx context.Context, tenantID, fileID string) (*filec
 	_ = s.store.DB.WithContext(ctx).Raw(`
 		SELECT id::text AS id, tenant_id::text AS tenant_id, storage, storage_key, name, mime_type, size_bytes, sha256
 		FROM upload_files
-		WHERE id::text = ?
-	`, fileID).Scan(&r).Error
+		WHERE id::text = ? AND (? OR user_id::text = ?)
+	`, fileID, tenantID == "", userID).Scan(&r).Error
 
 	if r.ID == "" {
 		// Fallback for dossier_files rows without upload_files record
@@ -460,8 +460,8 @@ func (s *Service) ReadFile(ctx context.Context, tenantID, fileID string) (*filec
 			SELECT id::text AS id, tenant_id::text AS tenant_id, storage_driver AS storage, storage_key,
 			       file_name AS name, mime_type, size_bytes, '' AS sha256
 			FROM dossier_files
-			WHERE id::text = ?
-		`, fileID).Scan(&r).Error
+			WHERE id::text = ? AND (? OR user_id::text = ?)
+		`, fileID, tenantID == "", userID).Scan(&r).Error
 	}
 
 	if r.ID == "" {
@@ -494,54 +494,6 @@ func (s *Service) ReadFile(ctx context.Context, tenantID, fileID string) (*filec
 		SHA256:    r.SHA256,
 	}
 	return meta, data, nil
-}
-
-// DeleteFile removes one tenant-owned upload record and its stored object.
-// The record is removed first so a referenced file is not removed from storage
-// while another record still depends on it.
-func (s *Service) DeleteFile(ctx context.Context, tenantID, fileID string) error {
-	if s.store == nil || s.store.DB == nil {
-		return errs.New(http.StatusServiceUnavailable, 50300, "err.file.unavailable", "文件存储未就绪", nil)
-	}
-	tenantID = strings.TrimSpace(tenantID)
-	fileID = strings.TrimSpace(fileID)
-	if tenantID == "" || fileID == "" {
-		return errs.New(http.StatusBadRequest, 40001, "err.param", "file_id 和租户不能为空", nil)
-	}
-	var row struct {
-		Storage    string `gorm:"column:storage"`
-		StorageKey string `gorm:"column:storage_key"`
-	}
-	query := s.store.DB.WithContext(ctx).Raw(`
-		SELECT storage, storage_key FROM upload_files
-		WHERE id::text = ? AND tenant_id = ?
-	`, fileID, tenantID).Scan(&row)
-	if query.Error != nil {
-		return query.Error
-	}
-	if strings.TrimSpace(row.StorageKey) == "" {
-		return nil
-	}
-	deleted := s.store.DB.WithContext(ctx).Exec(`
-		DELETE FROM upload_files
-		WHERE id::text = ? AND tenant_id = ?
-	`, fileID, tenantID)
-	if deleted.Error != nil {
-		return deleted.Error
-	}
-	if deleted.RowsAffected == 0 {
-		return nil
-	}
-	if s.storage != nil {
-		driver, err := s.storage.For(row.Storage)
-		if err != nil {
-			return err
-		}
-		if err := driver.Delete(row.StorageKey); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func (s *Service) ConvertOfficeToPDF(ctx context.Context, meta *filecontract.FileMeta, data []byte) ([]byte, error) {

@@ -71,7 +71,6 @@ export interface RealtimeConfirmPrompt {
   risk_level: 'high' | 'medium' | 'low';
   summary: string;
   args_preview: string;
-  arguments?: Record<string, unknown>;
   timeout_sec: number;
 }
 
@@ -173,62 +172,6 @@ export async function hubRequest<T>(path: string, opts: RequestOptions = {}): Pr
   return payload.data;
 }
 
-export interface DownloadResult {
-  blob: Blob;
-  filename: string;
-}
-
-function filenameFromDisposition(value: string): string {
-  const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(value);
-  if (utf8?.[1]) {
-    try {
-      return decodeURIComponent(utf8[1]);
-    } catch {
-      // Fall back to the plain filename parameter.
-    }
-  }
-  const quoted = /filename="([^"]+)"/i.exec(value);
-  if (quoted?.[1]) return quoted[1];
-  const bare = /filename=([^;]+)/i.exec(value);
-  return bare?.[1]?.trim() || 'download.bin';
-}
-
-export async function hubDownload(
-  path: string,
-  opts: Pick<RequestOptions, 'accessToken' | 'tenantId' | 'signal'> & { accept?: string } = {},
-): Promise<DownloadResult> {
-  const headers = buildAuthHeaders({
-    accessToken: opts.accessToken,
-    tenantId: opts.tenantId,
-    accept: opts.accept ?? 'application/octet-stream',
-  });
-  let res: Response;
-  try {
-    res = await fetch(path, { method: 'GET', headers, signal: opts.signal });
-  } catch {
-    throw new HubApiError(0, 'err.network', 'Network error');
-  }
-  if (!res.ok) {
-    let payload: Partial<ApiEnvelope<unknown>> = {};
-    try {
-      payload = (await res.json()) as ApiEnvelope<unknown>;
-    } catch {
-      // Binary failures may not have a JSON body.
-    }
-    notifyUnauthorizedIfNeeded(res.status, payload.code, path);
-    throw new HubApiError(
-      payload.code ?? res.status,
-      payload.err_key ?? 'err.internal',
-      payload.message ?? 'Download failed',
-      payload.params,
-    );
-  }
-  return {
-    blob: await res.blob(),
-    filename: filenameFromDisposition(res.headers.get('Content-Disposition') ?? ''),
-  };
-}
-
 export async function hubUploadFile<T>(
   path: string,
   formData: FormData,
@@ -283,19 +226,15 @@ export async function hubFetchSignedJson<T>(signedUrl: string, signal?: AbortSig
   return payload.data;
 }
 
-export interface StreamResponsesOptions<Frame = RealtimeStreamFrame> {
+export interface StreamResponsesOptions {
   body: Record<string, unknown>;
   accessToken: string;
   tenantId?: string;
   signal?: AbortSignal;
-  onFrame: (frame: Frame) => void;
+  onFrame: (frame: RealtimeStreamFrame) => void;
 }
 
 export async function hubStreamResponses(opts: StreamResponsesOptions): Promise<void> {
-  return hubEventStream('/api/v1/responses', opts);
-}
-
-export async function hubEventStream<Frame>(path: string, opts: StreamResponsesOptions<Frame>): Promise<void> {
   const headers = buildAuthHeaders({
     body: opts.body,
     accessToken: opts.accessToken,
@@ -305,7 +244,7 @@ export async function hubEventStream<Frame>(path: string, opts: StreamResponsesO
 
   let res: Response;
   try {
-    res = await fetch(path, {
+    res = await fetch('/api/v1/responses', {
       method: 'POST',
       headers,
       body: JSON.stringify(opts.body),
@@ -322,7 +261,7 @@ export async function hubEventStream<Frame>(path: string, opts: StreamResponsesO
     } catch {
       // ignore non-json body
     }
-    notifyUnauthorizedIfNeeded(res.status, errPayload.code, path);
+    notifyUnauthorizedIfNeeded(res.status, errPayload.code, '/api/v1/responses');
     throw new HubApiError(
       errPayload.code ?? res.status,
       errPayload.err_key ?? 'err.internal',
@@ -335,23 +274,30 @@ export async function hubEventStream<Frame>(path: string, opts: StreamResponsesO
   const decoder = new TextDecoder('utf-8');
   let buffer = '';
 
-  try {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      const blocks = (buffer + decoder.decode(value, { stream: true })).split(/\r?\n\r?\n/);
-      buffer = blocks.pop() ?? '';
-      for (const block of blocks) {
-        const data = block.split(/\r?\n/).filter(line => line.startsWith('data:'))
-          .map(line => line.slice(5).trimStart()).join('\n').trim();
-        if (data && data !== '[DONE]') opts.onFrame(JSON.parse(data) as Frame);
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    let boundary = buffer.indexOf('\n\n');
+    while (boundary !== -1) {
+      const rawBlock = buffer.slice(0, boundary);
+      buffer = buffer.slice(boundary + 2);
+      for (const line of rawBlock.split('\n')) {
+        const trimmed = line.trim();
+        if (trimmed.startsWith('data:')) {
+          const jsonStr = trimmed.slice(5).trim();
+          if (jsonStr && jsonStr !== '[DONE]') {
+            try {
+              const frame = JSON.parse(jsonStr) as RealtimeStreamFrame;
+              opts.onFrame(frame);
+            } catch {
+              // ignore malformed chunk
+            }
+          }
+        }
       }
+      boundary = buffer.indexOf('\n\n');
     }
-  } catch (error) {
-    await reader.cancel().catch(() => undefined);
-    if (error instanceof HubApiError) throw error;
-    throw new HubApiError(0, 'err.network', 'Network error');
-  } finally {
-    reader.releaseLock();
   }
 }

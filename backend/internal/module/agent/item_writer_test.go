@@ -18,11 +18,8 @@ func (stubFileSigner) SaveFile(context.Context, filecontract.SaveInput) (*fileco
 func (stubFileSigner) ArchiveToDossier(context.Context, filecontract.ArchiveDossierInput) (*filecontract.ArchivedDossier, error) {
 	return nil, nil
 }
-func (stubFileSigner) ReadFile(context.Context, string, string) (*filecontract.FileMeta, []byte, error) {
+func (stubFileSigner) ReadFile(context.Context, string, string, string) (*filecontract.FileMeta, []byte, error) {
 	return nil, nil, nil
-}
-func (stubFileSigner) DeleteFile(context.Context, string, string) error {
-	return nil
 }
 func (stubFileSigner) ReadSandboxBytes(context.Context, string, string, string, int64) (string, []byte, error) {
 	return "", nil, nil

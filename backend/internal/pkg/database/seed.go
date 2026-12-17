@@ -19,9 +19,8 @@ const (
 	SeedRoleTenantAdminID    = "0193a800-0001-7000-8000-000000000002"
 	SeedRoleProjectManagerID = "0193a800-0001-7000-8000-000000000003"
 	SeedRoleFinanceAuditorID = "0193a800-0001-7000-8000-000000000004"
-	SeedRoleStudentID        = "0193a800-0001-7000-8000-000000000005"
 
-	SeedOrgRootID        = "0193a800-0002-7000-8000-000000000001"
+	SeedOrgRootID       = "0193a800-0002-7000-8000-000000000001"
 	SeedUserSuperAdminID = "0193a800-0004-7000-8000-000000000001"
 
 	SeedEnvEndpointID = "0193a800-0005-7000-8000-000000000001"
@@ -54,11 +53,10 @@ func SeedBaseline(ctx context.Context, store *Store, cfg *config.Config) error {
 		VALUES
 			($1, NULL, 'super_admin', '平台超级管理员', 'all', 1, TRUE, 'enabled'),
 			($2, $5, 'tenant_admin', '企业管理员', 'all', 2, TRUE, 'enabled'),
-			($3, $5, 'project_manager', '物业项目经理', 'org_and_sub', 5, TRUE, 'enabled'),
-			($4, $5, 'finance_auditor', '财务精算专员', 'org_only', 6, TRUE, 'enabled'),
-			($6, $5, 'student', '学生', 'self', 10, TRUE, 'enabled')
+			($3, $5, 'project_manager', '求职者', 'self', 5, TRUE, 'enabled'),
+			($4, $5, 'finance_auditor', '财务精算专员', 'org_only', 6, TRUE, 'enabled')
 		ON CONFLICT (id) DO NOTHING
-	`, SeedRoleSuperAdminID, SeedRoleTenantAdminID, SeedRoleProjectManagerID, SeedRoleFinanceAuditorID, SeedTenantPrimaryID, SeedRoleStudentID).Error; err != nil {
+	`, SeedRoleSuperAdminID, SeedRoleTenantAdminID, SeedRoleProjectManagerID, SeedRoleFinanceAuditorID, SeedTenantPrimaryID).Error; err != nil {
 		return err
 	}
 
@@ -71,9 +69,6 @@ func SeedBaseline(ctx context.Context, store *Store, cfg *config.Config) error {
 		if op.Scope == "workspace" {
 			_ = db.Exec(`INSERT INTO sys_role_perms (role_id, perm_code) VALUES ($1, $2) ON CONFLICT DO NOTHING`, SeedRoleProjectManagerID, op.PermCode)
 			_ = db.Exec(`INSERT INTO sys_role_perms (role_id, perm_code) VALUES ($1, $2) ON CONFLICT DO NOTHING`, SeedRoleFinanceAuditorID, op.PermCode)
-		}
-		if op.Scope == "student" {
-			_ = db.Exec(`INSERT INTO sys_role_perms (role_id, perm_code) VALUES ($1, $2) ON CONFLICT DO NOTHING`, SeedRoleStudentID, op.PermCode)
 		}
 	}
 	_ = db.Exec(`INSERT INTO sys_role_perms (role_id, perm_code) VALUES ($1, 'tenant.billing.read') ON CONFLICT DO NOTHING`, SeedRoleFinanceAuditorID)
@@ -143,10 +138,10 @@ func SeedBaseline(ctx context.Context, store *Store, cfg *config.Config) error {
 		}
 	}
 
-	// 7. Builtin Stateless Property Financial Engine Connector ONLY
+	// 7. Builtin Career Connector ONLY
 	_ = db.Exec(`
 		INSERT INTO mcp_servers (id, tenant_id, code, name, endpoint_url, transport, auth_ciphertext, source_type, target_system_url, user_auth_mode, auth_scopes_json, has_mcp, has_event_stream, event_action_mode, event_window_sec, tools_count, avg_latency_ms, is_builtin, enabled)
-		VALUES ('0193a800-0010-7000-8000-000000000003', $1, 'builtin-propcalc', '物业招投标与保本费精算引擎', 'builtin://internal/module/propcalc', 'Cloud Built-in', NULL, 'builtin', 'builtin://propcalc', 'none', '[]', TRUE, FALSE, 'notify_only', 60, 6, 18, TRUE, TRUE)
+		VALUES ('0193a800-0010-7000-8000-000000000003', $1, 'builtin-career', '求职助手工具', 'builtin://internal/module/career', 'Cloud Built-in', NULL, 'builtin', 'builtin://career', 'none', '[]', TRUE, FALSE, 'notify_only', 60, 4, 18, TRUE, TRUE)
 		ON CONFLICT (tenant_id, code) DO NOTHING
 	`, SeedTenantPrimaryID)
 
@@ -154,7 +149,7 @@ func SeedBaseline(ctx context.Context, store *Store, cfg *config.Config) error {
 	_ = db.Exec(`
 		INSERT INTO sys_configs (key, config_group, value_text, value_type, allow_override, description) VALUES
 			('auth.register_enabled', 'security', 'true', 'bool', TRUE, '是否允许新用户自助注册账号'),
-			('auth.register_allow_create_tenant', 'security', 'false', 'bool', FALSE, '自助注册时是否允许创建独立企业空间（SaaS模式）'),
+			('auth.register_allow_create_tenant', 'security', 'true', 'bool', FALSE, '自助注册时是否允许创建独立企业空间（SaaS模式）'),
 			('auth.sms_login_enabled', 'security', 'false', 'bool', TRUE, '是否允许员工使用腾讯云短信验证码登录'),
 			('auth.wechat_login_enabled', 'security', 'true', 'bool', TRUE, '是否开启微信扫码登录入口（底层 AppID/AppSecret 由环境变量注入）')
 		ON CONFLICT (key) DO NOTHING
@@ -162,16 +157,16 @@ func SeedBaseline(ctx context.Context, store *Store, cfg *config.Config) error {
 	_ = db.Exec(`
 		INSERT INTO sys_dict_types (code, name, status) VALUES
 			('event_severity', '主动事件严重级别', 'enabled'),
-			('project_format', '物业业态分类', 'enabled')
+			('project_format', '求职类型', 'enabled')
 		ON CONFLICT (code) DO NOTHING
 	`)
 	_ = db.Exec(`
 		INSERT INTO sys_dict_data (id, type_code, label, value, sort_order, status, tag_color) VALUES
 			('0193a800-000c-7000-8000-000000000001', 'event_severity', '紧急告警', 'critical', 1, 'enabled', 'error'),
 			('0193a800-000c-7000-8000-000000000002', 'event_severity', '重要预警', 'warning', 2, 'enabled', 'warning'),
-			('0193a800-000c-7000-8000-000000000003', 'project_format', '高层住宅', 'residential', 1, 'enabled', 'processing'),
-			('0193a800-000c-7000-8000-000000000004', 'project_format', '商业写字楼', 'commercial', 2, 'enabled', 'cyan')
-		ON CONFLICT (type_code, value) DO NOTHING
+			('0193a800-000c-7000-8000-000000000003', 'project_format', '实习', 'internship', 1, 'enabled', 'processing'),
+			('0193a800-000c-7000-8000-000000000004', 'project_format', '全职', 'full_time', 2, 'enabled', 'cyan')
+		ON CONFLICT (id) DO NOTHING
 	`)
 
 	return nil

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	toolcontract "gitee.com/etvec/aether-pm-hub/backend/internal/module/toolhub/contract"
 	"io"
 	"net/http"
 	"net/url"
@@ -156,16 +157,14 @@ func (s *Service) ProbeConnector(ctx context.Context, tenantID, connectorID stri
 		return nil, errs.New(http.StatusNotFound, 40401, "err.not_found", "连接器不存在", nil)
 	}
 	if row.IsBuiltin || strings.HasPrefix(row.Endpoint, "builtin://") {
-		return &mcpcontract.ProbeResult{
-			OK:         true,
-			LatencyMs:  4,
-			ToolsCount: 2,
-			ServerInfo: "Aether Built-in PropCalc Engine",
-			Tools: []mcpcontract.DiscoveredTool{
-				{ServerCode: row.Code, ServerName: row.Name, Name: "propcalc_simulate_bid_profit", Title: "物业费招投标测算", Description: "高精度十进制招投标净利率测算", ReadOnly: true},
-				{ServerCode: row.Code, ServerName: row.Name, Name: "propcalc_analyze_arrears", Title: "收缴率盈亏平衡敏感度测算", Description: "75%~95% 收缴率敏感度档位测算", ReadOnly: true},
-			},
-		}, nil
+		result := &mcpcontract.ProbeResult{OK: true, ServerInfo: "Career"}
+		for _, spec := range toolcontract.BuiltinCatalog() {
+			if spec.Domain == "career" {
+				result.Tools = append(result.Tools, mcpcontract.DiscoveredTool{ServerCode: row.Code, ServerName: row.Name, Name: spec.Code, Title: spec.Title, Description: spec.Description, ReadOnly: spec.ReadOnly, InputSchema: spec.InputSchema})
+			}
+		}
+		result.ToolsCount = len(result.Tools)
+		return result, nil
 	}
 	if !row.HasMCP || strings.TrimSpace(row.Endpoint) == "" {
 		return nil, errs.New(http.StatusBadRequest, 40001, "err.param", "该连接器未配置 MCP 端点地址", nil)

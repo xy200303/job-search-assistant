@@ -116,7 +116,7 @@ func (h *Handler) ServeSignedFile(c *gin.Context) {
 		return
 	}
 
-	meta, data, err := h.svc.ReadFile(c.Request.Context(), "", fileID)
+	meta, data, err := h.svc.ReadFile(c.Request.Context(), "", "", fileID)
 	if err != nil {
 		response.Fail(c, err)
 		return

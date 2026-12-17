@@ -1147,8 +1147,15 @@ export function AgentDevicesPage() {
         }}
         batchDeleteConfirmDesc={t('admin.devices.unbindWarn')}
         onBatchDelete={(keys) => {
-          setDevices((prev) => prev.filter((d) => !keys.includes(d.id)));
-          void message.success(t('common.actionSuccess'));
+          if (!accessToken) return;
+          void Promise.all(keys.map((id) => hubApi.deleteDesktopDevice(accessToken, id, tenantId)))
+            .then(async () => {
+              await loadDevices();
+              void message.success(t('common.actionSuccess'));
+            })
+            .catch((err: unknown) =>
+              message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+            );
         }}
         columns={[
           {
@@ -1217,12 +1224,17 @@ export function AgentDevicesPage() {
                   disabled={r.status === 'offline'}
                   icon={<PauseCircleOutlined />}
                   onClick={() => {
-                    setDevices((prev) =>
-                      prev.map((d) =>
-                        d.id === r.id ? { ...d, status: d.status === 'online' ? 'paused' : 'online' } : d,
-                      ),
-                    );
-                    void message.success(t('common.actionSuccess'));
+                    if (!accessToken) return;
+                    const nextStatus = r.status === 'online' ? 'paused' : 'online';
+                    void hubApi
+                      .toggleDesktopDeviceStatus(accessToken, r.id, nextStatus, tenantId)
+                      .then(async () => {
+                        await loadDevices();
+                        void message.success(t('common.actionSuccess'));
+                      })
+                      .catch((err: unknown) =>
+                        message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+                      );
                   }}
                 >
                   {t('admin.devices.pauseResume')}
@@ -1254,48 +1266,38 @@ export function AgentDevicesPage() {
                 dirsText: editingRow.authorizedDirs.join('\n'),
               }
             : {
-                dirsText: 'D:\\城投招投标\\2026房屋检测',
+                dirsText: 'D:\\求职资料\\简历',
               }
         }
         onClose={() => setFormOpen(false)}
-        onSubmit={(vals) => {
+        onSubmit={async (vals) => {
+          if (!accessToken) return false;
           const dirs = vals.dirsText
             .split(/\r?\n/)
             .map((s) => s.trim())
             .filter(Boolean);
-          if (editingRow) {
-            if (accessToken && !accessToken.startsWith('demo-jwt-')) {
-              void hubApi
-                .updateDeviceDirs(accessToken, editingRow.id, dirs, tenantId)
-                .catch(() => undefined);
+          try {
+            if (editingRow) {
+              await hubApi.updateDeviceDirs(accessToken, editingRow.id, dirs, tenantId);
+            } else {
+              await hubApi.registerDesktopDevice(
+                accessToken,
+                {
+                  name: vals.name.trim(),
+                  owner: vals.owner.trim(),
+                  fingerprint: vals.fingerprint.trim(),
+                  authorized_dirs: dirs,
+                },
+                tenantId,
+              );
             }
-            setDevices((prev) =>
-              prev.map((d) =>
-                d.id === editingRow.id
-                  ? {
-                      ...d,
-                      name: { zh: vals.name, en: vals.name },
-                      owner: { zh: vals.owner, en: vals.owner },
-                      authorizedDirs: dirs,
-                    }
-                  : d,
-              ),
-            );
-          } else {
-            setDevices((prev) => [
-              {
-                id: `dev_${Date.now()}`,
-                name: { zh: vals.name, en: vals.name },
-                owner: { zh: vals.owner, en: vals.owner },
-                fingerprint: vals.fingerprint,
-                status: 'offline',
-                authorizedDirs: dirs,
-                lastHeartbeat: '--',
-              },
-              ...prev,
-            ]);
+            await loadDevices();
+            void message.success(t('common.savedSuccess'));
+            return true;
+          } catch (err) {
+            void message.error(err instanceof Error ? err.message : t('common.actionFailed'));
+            return false;
           }
-          void message.success(t('common.savedSuccess'));
         }}
       >
         <Form.Item name="name" label={t('admin.devices.deviceName')} rules={[{ required: true }]}>
@@ -1308,7 +1310,7 @@ export function AgentDevicesPage() {
           <Input spellCheck={false} disabled={Boolean(editingRow)} placeholder="fp_win11_8c02a7b1" />
         </Form.Item>
         <Form.Item name="dirsText" label={t('admin.devices.dirs')} rules={[{ required: true }]}>
-          <Input.TextArea spellCheck={false} rows={4} placeholder="D:\城投招投标\2026房屋检测" />
+          <Input.TextArea spellCheck={false} rows={4} placeholder="D:\求职资料\简历" />
         </Form.Item>
       </EnterpriseFormDrawer>
 
@@ -1319,10 +1321,18 @@ export function AgentDevicesPage() {
         confirmText={t('admin.devices.forceUnbind')}
         onCancel={() => setUnbinding(null)}
         onConfirm={() => {
-          if (!unbinding) return;
-          setDevices((prev) => prev.filter((d) => d.id !== unbinding.id));
+          if (!unbinding || !accessToken) return;
+          const devId = unbinding.id;
           setUnbinding(null);
-          void message.success(t('common.actionSuccess'));
+          void hubApi
+            .deleteDesktopDevice(accessToken, devId, tenantId)
+            .then(async () => {
+              await loadDevices();
+              void message.success(t('common.actionSuccess'));
+            })
+            .catch((err: unknown) =>
+              message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+            );
         }}
       />
     </>
@@ -1454,6 +1464,7 @@ export function AgentConnectorsPage() {
             avgLatencyMs: c.avg_latency_ms,
             isBuiltin: c.is_builtin,
             enabled: c.enabled,
+            rolePolicies: c.role_policies ?? {},
             allowedRoles: { zh: '按角色 AI 策略全局生效', en: 'Governed by Global Role AI Policy' },
           })),
         );
@@ -1528,21 +1539,19 @@ export function AgentConnectorsPage() {
   }, [loadConnectorsAndEvents]);
 
   const handleToggleConnector = (row: McpConnectorItem, checked: boolean) => {
+    if (!accessToken) return;
     setConnectors((prev) => prev.map((c) => (c.id === row.id ? { ...c, enabled: checked } : c)));
-    if (accessToken && !accessToken.startsWith('demo-jwt-') && !row.id.startsWith('con_')) {
-      void hubApi.toggleAdminConnector(accessToken, row.id, checked, tenantId).catch(() => {
+    void hubApi
+      .toggleAdminConnector(accessToken, row.id, checked, tenantId)
+      .then(() => message.success(t('common.savedSuccess')))
+      .catch((err: unknown) => {
         setConnectors((prev) => prev.map((c) => (c.id === row.id ? { ...c, enabled: !checked } : c)));
+        void message.error(err instanceof Error ? err.message : t('common.actionFailed'));
       });
-    }
   };
 
   const handleProbeConnector = async (row: McpConnectorItem) => {
-    if (!accessToken || accessToken.startsWith('demo-jwt-') || row.id.startsWith('con_')) {
-      void message.success(
-        t('connectorsPage.probeSuccess', { count: row.toolsCount, ms: row.avgLatencyMs }),
-      );
-      return;
-    }
+    if (!accessToken) return;
     setProbingId(row.id);
     try {
       const res = await hubApi.probeAdminConnector(accessToken, row.id, tenantId);
@@ -1577,6 +1586,7 @@ export function AgentConnectorsPage() {
   const [connOpen, setConnOpen] = useState(false);
   const [editingConn, setEditingConn] = useState<McpConnectorItem | null>(null);
   const [roleScopeConnId, setRoleScopeConnId] = useState<string | null>(null);
+  const [savingRoleScope, setSavingRoleScope] = useState(false);
   const [deletingConn, setDeletingConn] = useState<McpConnectorItem | null>(null);
 
   const activeScopeConn = useMemo(
@@ -1845,7 +1855,7 @@ export function AgentConnectorsPage() {
                   <Button
                     size="small"
                     type="link"
-                    disabled={!r.hasMcp || Boolean(r.code === 'aether-propcalc')}
+                    disabled={!r.hasMcp}
                     icon={<SafetyOutlined />}
                     onClick={() => setRoleScopeConnId(r.id)}
                   >
@@ -1946,8 +1956,15 @@ export function AgentConnectorsPage() {
             },
           }}
           onBatchDelete={(keys) => {
-            setRules((prev) => prev.filter((r) => !keys.includes(r.id)));
-            void message.success(t('common.actionSuccess'));
+            if (!accessToken) return;
+            void Promise.all(keys.map((id) => hubApi.deleteEventRule(accessToken, id, tenantId)))
+              .then(async () => {
+                await loadConnectorsAndEvents();
+                void message.success(t('common.actionSuccess'));
+              })
+              .catch((err: unknown) =>
+                message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+              );
           }}
           columns={[
             {
@@ -1988,9 +2005,19 @@ export function AgentConnectorsPage() {
                 <Switch
                   size="small"
                   checked={row.enabled}
-                  onChange={(checked) =>
-                    setRules((prev) => prev.map((r) => (r.id === row.id ? { ...r, enabled: checked } : r)))
-                  }
+                  onChange={(checked) => {
+                    if (!accessToken) return;
+                    setRules((prev) => prev.map((r) => (r.id === row.id ? { ...r, enabled: checked } : r)));
+                    void hubApi
+                      .updateEventRule(accessToken, row.id, { enabled: checked }, tenantId)
+                      .then(() => message.success(t('common.savedSuccess')))
+                      .catch((err: unknown) => {
+                        setRules((prev) =>
+                          prev.map((r) => (r.id === row.id ? { ...r, enabled: !checked } : r)),
+                        );
+                        void message.error(err instanceof Error ? err.message : t('common.actionFailed'));
+                      });
+                  }}
                 />
               ),
             },
@@ -2167,7 +2194,8 @@ export function AgentConnectorsPage() {
               }
         }
         onClose={() => setConnOpen(false)}
-        onSubmit={(vals) => {
+        onSubmit={async (vals) => {
+          if (!accessToken) return false;
           if (!vals.hasMcp && !vals.hasEventStream) {
             void message.warning(t('admin.connectors.requireOneCap'));
             return false;
@@ -2177,83 +2205,55 @@ export function AgentConnectorsPage() {
             : `webhook://hmac-sha256/${vals.code}`;
           const resolvedTransport = vals.hasMcp ? vals.transport : 'Event Stream Push';
 
-          if (editingConn) {
-            setConnectors((prev) =>
-              prev.map((c) =>
-                c.id === editingConn.id
-                  ? {
-                      ...c,
-                      name: { zh: vals.name, en: vals.name },
-                      sourceType: vals.sourceType,
-                      targetSystemUrl: vals.targetSystemUrl,
-                      userAuthMode: vals.userAuthMode,
-                      hasMcp: vals.hasMcp,
-                      hasEventStream: vals.hasEventStream,
-                      transport: resolvedTransport,
-                      endpointUrl: resolvedEndpoint,
-                      toolsCount: vals.hasMcp ? Math.max(c.toolsCount, 6) : 0,
-                      eventActionMode: vals.eventActionMode,
-                      eventWindowSec: vals.eventWindowSec,
-                    }
-                  : c,
-              ),
-            );
-          } else {
-            if (accessToken && !accessToken.startsWith('demo-jwt-')) {
-              void hubApi
-                .registerAdminConnector(
-                  accessToken,
-                  {
-                    code: vals.code,
-                    name: vals.name,
-                    target_system_url: vals.targetSystemUrl,
-                    user_auth_mode: vals.userAuthMode,
-                    endpoint_url: resolvedEndpoint,
-                    transport: resolvedTransport,
-                    has_mcp: vals.hasMcp,
-                    has_event_stream: vals.hasEventStream,
-                    event_window_sec: vals.eventWindowSec,
-                    auth_secret: vals.mcpAuthSecret || vals.hmacSecret || '',
-                  },
-                  tenantId,
-                )
-                .then(() => loadConnectorsAndEvents())
-                .catch(() => undefined);
+          try {
+            if (editingConn) {
+              const res = await hubApi.updateAdminConnector(
+                accessToken,
+                editingConn.id,
+                {
+                  name: vals.name,
+                  target_system_url: vals.targetSystemUrl,
+                  user_auth_mode: vals.userAuthMode,
+                  endpoint_url: resolvedEndpoint,
+                  transport: resolvedTransport,
+                  has_mcp: vals.hasMcp,
+                  has_event_stream: vals.hasEventStream,
+                  event_window_sec: vals.eventWindowSec,
+                  auth_secret: vals.mcpAuthSecret || vals.hmacSecret || '',
+                },
+                tenantId,
+              );
+              if (res.probe_warning) {
+                void message.warning(res.probe_warning);
+              }
+            } else {
+              const res = await hubApi.registerAdminConnector(
+                accessToken,
+                {
+                  code: vals.code,
+                  name: vals.name,
+                  target_system_url: vals.targetSystemUrl,
+                  user_auth_mode: vals.userAuthMode,
+                  endpoint_url: resolvedEndpoint,
+                  transport: resolvedTransport,
+                  has_mcp: vals.hasMcp,
+                  has_event_stream: vals.hasEventStream,
+                  event_window_sec: vals.eventWindowSec,
+                  auth_secret: vals.mcpAuthSecret || vals.hmacSecret || '',
+                },
+                tenantId,
+              );
+              if (res.probe_warning) {
+                void message.warning(res.probe_warning);
+              }
             }
-            setConnectors((prev) => [
-              {
-                id: `con_${Date.now()}`,
-                code: vals.code,
-                name: { zh: vals.name, en: vals.name },
-                sourceType: vals.sourceType,
-                targetSystemUrl: vals.targetSystemUrl,
-                userAuthMode: vals.userAuthMode,
-                authScopes:
-                  vals.userAuthMode === 'none'
-                    ? []
-                    : [
-                        {
-                          zh: '以员工本人老系统账号身份读取所辖项目台账并执行受控操作',
-                          en: 'Read project records and execute ticket-guarded actions under employee identity',
-                        },
-                      ],
-                myCredential: null,
-                hasMcp: vals.hasMcp,
-                hasEventStream: vals.hasEventStream,
-                endpointUrl: resolvedEndpoint,
-                transport: resolvedTransport,
-                toolsCount: vals.hasMcp ? 6 : 0,
-                eventActionMode: vals.eventActionMode,
-                eventWindowSec: vals.eventWindowSec,
-                avgLatencyMs: 85,
-                enabled: true,
-                allowedRoles: { zh: '按角色 AI 策略全局生效', en: 'Governed by Global Role AI Policy' },
-              },
-              ...prev,
-            ]);
+            await loadConnectorsAndEvents();
+            void message.success(t('common.savedSuccess'));
+            return true;
+          } catch (err) {
+            void message.error(err instanceof Error ? err.message : t('common.actionFailed'));
+            return false;
           }
-          void message.success(t('common.savedSuccess'));
-          return true;
         }}
       >
         {(form) => (
@@ -2262,7 +2262,7 @@ export function AgentConnectorsPage() {
               <Input spellCheck={false} disabled={Boolean(editingConn)} placeholder="epinxing-connector" />
             </Form.Item>
             <Form.Item name="name" label={t('common.name')} rules={[{ required: true }]}>
-              <Input placeholder="e品行（天问物业云）连接器" />
+              <Input placeholder="MCP" />
             </Form.Item>
             <Form.Item name="sourceType" label={t('admin.connectors.sourceType')} rules={[{ required: true }]}>
               <Radio.Group
@@ -2374,37 +2374,43 @@ export function AgentConnectorsPage() {
               }
         }
         onClose={() => setRuleOpen(false)}
-        onSubmit={(vals) => {
-          if (editingRule) {
-            setRules((prev) =>
-              prev.map((r) =>
-                r.id === editingRule.id
-                  ? {
-                      ...r,
-                      sourceCode: vals.sourceCode,
-                      pattern: vals.pattern,
-                      minSeverity: vals.minSeverity,
-                      actionMode: vals.actionMode,
-                      windowSec: vals.windowSec,
-                    }
-                  : r,
-              ),
-            );
-          } else {
-            setRules((prev) => [
-              {
-                id: `evr_${Date.now()}`,
-                sourceCode: vals.sourceCode,
-                pattern: vals.pattern,
-                minSeverity: vals.minSeverity,
-                actionMode: vals.actionMode,
-                windowSec: vals.windowSec,
-                enabled: true,
-              },
-              ...prev,
-            ]);
+        onSubmit={async (vals) => {
+          if (!accessToken) return false;
+          try {
+            if (editingRule) {
+              await hubApi.updateEventRule(
+                accessToken,
+                editingRule.id,
+                {
+                  source_code: vals.sourceCode,
+                  pattern: vals.pattern,
+                  min_severity: vals.minSeverity,
+                  action_mode: vals.actionMode,
+                  window_sec: vals.windowSec,
+                },
+                tenantId,
+              );
+            } else {
+              await hubApi.createEventRule(
+                accessToken,
+                {
+                  source_code: vals.sourceCode,
+                  pattern: vals.pattern,
+                  min_severity: vals.minSeverity,
+                  action_mode: vals.actionMode,
+                  window_sec: vals.windowSec,
+                  enabled: true,
+                },
+                tenantId,
+              );
+            }
+            await loadConnectorsAndEvents();
+            void message.success(t('common.savedSuccess'));
+            return true;
+          } catch (err) {
+            void message.error(err instanceof Error ? err.message : t('common.actionFailed'));
+            return false;
           }
-          void message.success(t('common.savedSuccess'));
         }}
       >
         <Form.Item name="sourceCode" label={t('admin.events.sourceCode')} rules={[{ required: true }]}>
@@ -2447,13 +2453,18 @@ export function AgentConnectorsPage() {
         confirmText={t('common.delete')}
         onCancel={() => setDeletingConn(null)}
         onConfirm={() => {
-          if (!deletingConn) return;
-          if (accessToken && !accessToken.startsWith('demo-jwt-') && !deletingConn.id.startsWith('con_')) {
-            void hubApi.deleteAdminConnector(accessToken, deletingConn.id, tenantId).catch(() => undefined);
-          }
-          setConnectors((prev) => prev.filter((c) => c.id !== deletingConn.id));
+          if (!deletingConn || !accessToken) return;
+          const targetId = deletingConn.id;
           setDeletingConn(null);
-          void message.success(t('common.actionSuccess'));
+          void hubApi
+            .deleteAdminConnector(accessToken, targetId, tenantId)
+            .then(async () => {
+              await loadConnectorsAndEvents();
+              void message.success(t('common.actionSuccess'));
+            })
+            .catch((err: unknown) =>
+              message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+            );
         }}
       />
 
@@ -2464,10 +2475,18 @@ export function AgentConnectorsPage() {
         confirmText={t('common.delete')}
         onCancel={() => setDeletingRule(null)}
         onConfirm={() => {
-          if (!deletingRule) return;
-          setRules((prev) => prev.filter((r) => r.id !== deletingRule.id));
+          if (!deletingRule || !accessToken) return;
+          const targetId = deletingRule.id;
           setDeletingRule(null);
-          void message.success(t('common.actionSuccess'));
+          void hubApi
+            .deleteEventRule(accessToken, targetId, tenantId)
+            .then(async () => {
+              await loadConnectorsAndEvents();
+              void message.success(t('common.actionSuccess'));
+            })
+            .catch((err: unknown) =>
+              message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+            );
         }}
       />
 
@@ -2483,15 +2502,31 @@ export function AgentConnectorsPage() {
         styles={{ wrapper: { width: 580 } }}
         footer={
           <Flex justify="flex-end" gap={24}>
-            <Button style={{ width: 108 }} onClick={() => setRoleScopeConnId(null)}>
+            <Button style={{ width: 108 }} disabled={savingRoleScope} onClick={() => setRoleScopeConnId(null)}>
               {t('common.cancel')}
             </Button>
             <Button
               type="primary"
+              loading={savingRoleScope}
               style={{ minWidth: 108 }}
               onClick={() => {
-                setRoleScopeConnId(null);
-                void message.success(t('common.savedSuccess'));
+                if (!activeScopeConn || !accessToken) return;
+                const payload: Record<string, 'allow' | 'read_only' | 'deny'> = {};
+                for (const rl of roleList) {
+                  payload[rl.code] = activeScopeConn.rolePolicies?.[rl.code] ?? 'read_only';
+                }
+                setSavingRoleScope(true);
+                void hubApi
+                  .updateConnectorRolePolicies(accessToken, activeScopeConn.id, payload, tenantId)
+                  .then(async () => {
+                    setRoleScopeConnId(null);
+                    await loadConnectorsAndEvents();
+                    void message.success(t('common.savedSuccess'));
+                  })
+                  .catch((err: unknown) =>
+                    message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+                  )
+                  .finally(() => setSavingRoleScope(false));
               }}
             >
               {t('common.save')}

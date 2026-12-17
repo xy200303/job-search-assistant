@@ -5,8 +5,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
-	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 )
@@ -45,10 +43,6 @@ type SMSConfig struct {
 	Region     string
 }
 
-func (cfg SMSConfig) Configured() bool {
-	return cfg.Enabled && cfg.SecretID != "" && cfg.SecretKey != "" && cfg.SdkAppID != "" && cfg.SignName != "" && cfg.TemplateID != ""
-}
-
 type RunboxConfig struct {
 	BaseURL string
 	APIKey  string
@@ -84,6 +78,7 @@ type Config struct {
 	DeploymentMode    DeploymentMode
 	DefaultTenantCode string
 	HTTPAddr          string
+	CareerSnapshotDir string
 	SPADistPath       string
 	DatabaseDSN       string
 	RedisAddr         string
@@ -97,9 +92,6 @@ type Config struct {
 	GotenbergURL      string
 	ClientMinDesktop  string
 	ClientMinApp      string
-	CareerSnapshotDir string
-	CareerSkillsDir   string
-	AnalyticsPython   string
 	Upload            UploadConfig
 	COS               COSConfig
 	SMS               SMSConfig
@@ -133,20 +125,13 @@ func LoadFromEnv() (*Config, error) {
 	if linkSecret == "" {
 		linkSecret = jwtSecret
 	}
-	analyticsPython := strings.TrimSpace(os.Getenv("ANALYTICS_PYTHON"))
-	if analyticsPython == "" {
-		if runtime.GOOS == "windows" {
-			analyticsPython = filepath.Join("..", "analytics", ".venv", "Scripts", "python.exe")
-		} else {
-			analyticsPython = filepath.Join("..", "analytics", ".venv", "bin", "python")
-		}
-	}
 
 	return &Config{
 		AppEnv:            appEnv,
 		DeploymentMode:    mode,
 		DefaultTenantCode: getEnv("DEFAULT_TENANT_CODE", "default"),
 		HTTPAddr:          getEnv("HTTP_ADDR", ":8080"),
+		CareerSnapshotDir: getEnv("CAREER_SNAPSHOT_DIR", "../data/processed/jobs-2026.12-v2"),
 		SPADistPath:       os.Getenv("SPA_DIST_PATH"),
 		DatabaseDSN:       getEnv("DATABASE_DSN", os.Getenv("POSTGRES_DSN")),
 		RedisAddr:         getEnv("REDIS_ADDR", "127.0.0.1:6379"),
@@ -160,9 +145,6 @@ func LoadFromEnv() (*Config, error) {
 		GotenbergURL:      getEnv("GOTENBERG_URL", "http://127.0.0.1:3000"),
 		ClientMinDesktop:  getEnv("CLIENT_MIN_VERSION_DESKTOP", "0.1.0"),
 		ClientMinApp:      getEnv("CLIENT_MIN_VERSION_APP", "0.1.0"),
-		CareerSnapshotDir: getEnv("CAREER_SNAPSHOT_DIR", filepath.Join("..", "data", "processed", "jobs-2026.12-v2")),
-		CareerSkillsDir:   getEnv("CAREER_SKILLS_DIR", filepath.Join("..", "skills", "resume")),
-		AnalyticsPython:   analyticsPython,
 		Upload: UploadConfig{
 			Mode:         strings.ToLower(getEnv("UPLOAD_MODE", getEnv("STORAGE_DRIVER", "local"))),
 			LocalDir:     getEnv("UPLOAD_LOCAL_DIR", getEnv("STORAGE_LOCAL_DIR", "./tmp/storage")),

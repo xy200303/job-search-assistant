@@ -16,14 +16,13 @@ import (
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/audit"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/billing"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/career"
-	"gitee.com/etvec/aether-pm-hub/backend/internal/module/career/catalog"
+	careercontract "gitee.com/etvec/aether-pm-hub/backend/internal/module/career/contract"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/dossier"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/eventhub"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/file"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/gateway"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/iam"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/mcphub"
-	"gitee.com/etvec/aether-pm-hub/backend/internal/module/propcalc"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/scheduler"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/toolbridge"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/toolhub"
@@ -53,8 +52,10 @@ type Container struct {
 	Agent        *agent.Handler
 	Gateway      *gateway.Handler
 	Billing      *billing.Handler
+	BillingSvc   *billing.Service
 	MCPHub       *mcphub.Handler
 	Assistant    *assistant.Handler
+	AssistantSvc *assistant.Service
 	Scheduler    *scheduler.Handler
 	SchedulerSvc *scheduler.Service
 	Dossier      *dossier.Handler
@@ -63,7 +64,6 @@ type Container struct {
 	EventHub     *eventhub.Handler
 	ToolBridge   *toolbridge.Service
 	ToolHub      *toolhub.Runtime
-	Career       *career.Handler
 }
 
 func Wire(cfg *config.Config) (*gin.Engine, *Container) {
@@ -91,32 +91,30 @@ func WireWithDeps(cfg *config.Config, dbStore *database.Store, sessions *redisst
 	gt := gotenberg.NewClient(cfg.GotenbergURL)
 	fileSvc := file.NewService(dbStore, stReg, fl, sb, gt)
 
+	smsSender := sms.NewSender(cfg.SMS)
 	iamSvc, _ := iam.NewService(dbStore, sessions, cfg)
+	iamSvc.WithSMSSender(smsSender)
 	gwSvc := gateway.NewService(dbStore, cfg)
 	billSvc := billing.NewService(dbStore)
 	mcpSvc := mcphub.NewService(dbStore, cfg)
 	asstSvc := assistant.NewService(dbStore, cfg)
 	evtSvc := eventhub.NewService(dbStore, cfg, billSvc)
 	bridgeSvc := toolbridge.NewService(dbStore, iamSvc)
-	propCalcSvc := propcalc.NewService()
-	toolRuntime := toolhub.NewRuntime(dbStore, propCalcSvc, bridgeSvc, bridgeSvc.TicketGuard()).
+	var jobs careercontract.Service
+	if dir := strings.TrimSpace(cfg.CareerSnapshotDir); dir != "" {
+		if catalog, err := career.Load(dir); err != nil {
+			log.Printf("career snapshot unavailable: %v", err)
+		} else {
+			jobs = catalog
+		}
+	}
+	toolRuntime := toolhub.NewRuntime(dbStore, jobs, bridgeSvc, bridgeSvc.TicketGuard()).
 		WithSandbox(sb, fileSvc).
 		WithMCPHub(mcpSvc)
 	agentStore := agent.NewStore(dbStore, fl)
 	agentSvc := agent.NewService(agentStore, eng, gwSvc, billSvc, toolRuntime, fileSvc)
-	coachRunner := agent.NewScopedRunner(gwSvc, eng, billSvc)
 	evtSvc.WithAutomation(agentSvc, asstSvc)
 	schedSvc := scheduler.NewService(dbStore, agentSvc, asstSvc)
-	var careerCatalog *catalog.Catalog
-	if snapshotDir := strings.TrimSpace(cfg.CareerSnapshotDir); snapshotDir != "" {
-		loaded, err := catalog.Load(snapshotDir)
-		if err != nil {
-			log.Printf("career catalog not loaded from %s: %v", snapshotDir, err)
-		} else {
-			careerCatalog = loaded
-		}
-	}
-	careerSvc := career.NewService(dbStore, careerCatalog, fileSvc, cfg.AnalyticsPython, coachRunner, cfg.CareerSkillsDir).WithChatTools(toolRuntime)
 
 	c := &Container{
 		Config:       cfg,
@@ -127,13 +125,15 @@ func WireWithDeps(cfg *config.Config, dbStore *database.Store, sessions *redisst
 		Storage:      stReg,
 		FileLink:     fl,
 		Sandbox:      sb,
-		SMSSender:    sms.NewSender(cfg.SMS),
+		SMSSender:    smsSender,
 		IAM:          iam.NewHandler(iamSvc, acc, sessions),
 		Agent:        agent.NewHandler(agentStore, agentSvc, toolRuntime, acc),
 		Gateway:      gateway.NewHandler(gwSvc, acc),
 		Billing:      billing.NewHandler(billSvc, acc),
+		BillingSvc:   billSvc,
 		MCPHub:       mcphub.NewHandler(dbStore, mcpSvc, acc, cfg),
 		Assistant:    assistant.NewHandler(dbStore, asstSvc, acc, cfg),
+		AssistantSvc: asstSvc,
 		Scheduler:    scheduler.NewHandler(dbStore, schedSvc, acc),
 		SchedulerSvc: schedSvc,
 		Dossier:      dossier.NewHandler(dbStore, acc, fl),
@@ -142,21 +142,20 @@ func WireWithDeps(cfg *config.Config, dbStore *database.Store, sessions *redisst
 		EventHub:     eventhub.NewHandler(evtSvc, acc),
 		ToolBridge:   bridgeSvc,
 		ToolHub:      toolRuntime,
-		Career:       career.NewHandler(careerSvc, acc),
 	}
 
 	registerPublicRoutes(r, c)
 
 	authMW := middleware.AuthSession(cfg.JWTSecret, sessions)
-	apiV1 := r.Group("/api/v1", authMW)
+	opAuditMW := c.Audit.OperationAuditMiddleware()
+	apiV1 := r.Group("/api/v1", authMW, opAuditMW)
 	registerWorkspaceRoutes(apiV1, c)
-	registerCareerRoutes(apiV1.Group("/career"), c)
-	registerAdminRoutes(r.Group("/api/v1/admin", authMW), c)
+	registerAdminRoutes(r.Group("/api/v1/admin", authMW, opAuditMW), c)
 
 	// Single-point deployment mode gate:
 	// In standalone mode, SaaS multi-tenant management endpoints are physically not mounted.
 	if cfg.DeploymentMode == config.ModeSaaS {
-		registerPlatformRoutes(r.Group("/api/v1/platform", authMW), c)
+		registerPlatformRoutes(r.Group("/api/v1/platform", authMW, opAuditMW), c)
 	}
 
 	if cfg.SPADistPath != "" {

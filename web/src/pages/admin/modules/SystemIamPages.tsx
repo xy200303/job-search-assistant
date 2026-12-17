@@ -104,34 +104,6 @@ function collectSubtreeKeys(nodes: OrgNodeItem[], targetKey: string): Set<string
   return result;
 }
 
-function insertOrgChild(nodes: OrgNodeItem[], parentKey: string, child: OrgNodeItem): OrgNodeItem[] {
-  return nodes.map((n) => {
-    if (n.key === parentKey) {
-      return { ...n, children: [...(n.children ?? []), child] };
-    }
-    if (n.children) {
-      return { ...n, children: insertOrgChild(n.children, parentKey, child) };
-    }
-    return n;
-  });
-}
-
-function updateOrgNode(nodes: OrgNodeItem[], targetKey: string, updater: (n: OrgNodeItem) => OrgNodeItem): OrgNodeItem[] {
-  return nodes.map((n) => {
-    const next = n.key === targetKey ? updater(n) : n;
-    if (next.children) {
-      return { ...next, children: updateOrgNode(next.children, targetKey, updater) };
-    }
-    return next;
-  });
-}
-
-function removeOrgNodes(nodes: OrgNodeItem[], removeKeys: Set<string>): OrgNodeItem[] {
-  return nodes
-    .filter((n) => !removeKeys.has(n.key))
-    .map((n) => (n.children ? { ...n, children: removeOrgNodes(n.children, removeKeys) } : n));
-}
-
 /* ==========================================================================
    1. Organization Hierarchy (/admin/system/orgs)
    ========================================================================== */
@@ -279,7 +251,7 @@ export function SysOrgsPage() {
           onRefresh={loadOrgUnits}
           headerTitle={t('admin.system.subOrgsTitle')}
           exportFileName="org_units"
-          getCheckboxProps={(r) => ({ disabled: r.key === 'org_root' })}
+          getCheckboxProps={(r) => ({ disabled: !r.parentKey })}
           filterFields={[
             { name: 'keyword', label: t('admin.system.orgName'), width: 175 },
             {
@@ -315,9 +287,17 @@ export function SysOrgsPage() {
             },
           }}
           onBatchDelete={(keys) => {
-            const removeSet = new Set(keys.filter((k) => k !== 'org_root'));
-            setOrgTree((prev) => removeOrgNodes(prev, removeSet));
-            void message.success(t('common.actionSuccess'));
+            if (!accessToken) return;
+            const rootKeys = new Set(allOrgs.filter((o) => !o.parentKey).map((o) => o.key));
+            const targetKeys = keys.filter((k) => !rootKeys.has(k));
+            void Promise.all(targetKeys.map((id) => hubApi.deleteOrgUnit(accessToken, id, tenantId)))
+              .then(async () => {
+                await loadOrgUnits();
+                void message.success(t('common.actionSuccess'));
+              })
+              .catch((err: unknown) =>
+                message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+              );
           }}
           columns={[
             {
@@ -364,7 +344,7 @@ export function SysOrgsPage() {
                     size="small"
                     danger
                     type="link"
-                    disabled={r.key === 'org_root'}
+                    disabled={!r.parentKey}
                     icon={<DeleteOutlined />}
                     onClick={() => setDeleteTarget(r)}
                   >
@@ -383,60 +363,51 @@ export function SysOrgsPage() {
         initialValues={
           editingRow
             ? {
-                parentKey: editingRow.parentKey ?? 'org_root',
+                parentKey: editingRow.parentKey ?? '',
                 name: L(locale, editingRow.name),
                 code: editingRow.code,
                 unitType: editingRow.unitType,
               }
             : {
-                parentKey: selectedKey,
+                parentKey: selectedKey || allOrgs[0]?.key || '',
                 unitType: 'project',
               }
         }
         onClose={() => setFormOpen(false)}
-        onSubmit={(vals) => {
-          if (editingRow) {
-            setOrgTree((prev) =>
-              updateOrgNode(prev, editingRow.key, (n) => ({
-                ...n,
-                name: { zh: vals.name, en: vals.name },
-                unitType: vals.unitType,
-              })),
-            );
-          } else {
-            if (accessToken && !accessToken.startsWith('demo-jwt-')) {
-              void hubApi
-                .createOrgUnit(
-                  accessToken,
-                  {
-                    parent_id: vals.parentKey.startsWith('org_') ? null : vals.parentKey,
-                    code: vals.code,
-                    name: vals.name,
-                    unit_type: vals.unitType,
-                  },
-                  tenantId,
-                )
-                .then((res) => {
-                  const newNode: OrgNodeItem = {
-                    key: res.id,
-                    code: vals.code,
-                    unitType: vals.unitType,
-                    name: { zh: vals.name, en: vals.name },
-                  };
-                  setOrgTree((prev) => insertOrgChild(prev, vals.parentKey, newNode));
-                })
-                .catch(() => undefined);
+        onSubmit={async (vals) => {
+          if (!accessToken) return false;
+          try {
+            if (editingRow) {
+              await hubApi.updateOrgUnit(
+                accessToken,
+                editingRow.key,
+                {
+                  parent_id: editingRow.parentKey,
+                  code: editingRow.code,
+                  name: vals.name.trim(),
+                  unit_type: vals.unitType,
+                },
+                tenantId,
+              );
             } else {
-              const newNode: OrgNodeItem = {
-                key: `org_${Date.now()}`,
-                code: vals.code,
-                unitType: vals.unitType,
-                name: { zh: vals.name, en: vals.name },
-              };
-              setOrgTree((prev) => insertOrgChild(prev, vals.parentKey, newNode));
+              await hubApi.createOrgUnit(
+                accessToken,
+                {
+                  parent_id: vals.parentKey || null,
+                  code: vals.code.trim(),
+                  name: vals.name.trim(),
+                  unit_type: vals.unitType,
+                },
+                tenantId,
+              );
             }
+            await loadOrgUnits();
+            void message.success(t('common.savedSuccess'));
+            return true;
+          } catch (err) {
+            void message.error(err instanceof Error ? err.message : t('common.actionFailed'));
+            return false;
           }
-          void message.success(t('common.savedSuccess'));
         }}
       >
         {!editingRow && (
@@ -458,6 +429,7 @@ export function SysOrgsPage() {
         <Form.Item name="unitType" label={t('admin.system.unitType')} rules={[{ required: true }]}>
           <Select
             options={[
+              ...(editingRow?.unitType === 'group' ? [{ value: 'group', label: unitTypeLabel.group }] : []),
               { value: 'branch', label: unitTypeLabel.branch },
               { value: 'dept', label: unitTypeLabel.dept },
               { value: 'project', label: unitTypeLabel.project },
@@ -473,11 +445,20 @@ export function SysOrgsPage() {
         confirmText={t('common.delete')}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => {
-          if (!deleteTarget) return;
-          setOrgTree((prev) => removeOrgNodes(prev, new Set([deleteTarget.key])));
-          if (selectedKey === deleteTarget.key) setSelectedKey('org_root');
+          if (!deleteTarget || !accessToken) return;
+          const targetKey = deleteTarget.key;
+          const fallbackParent = deleteTarget.parentKey ?? allOrgs[0]?.key ?? '';
           setDeleteTarget(null);
-          void message.success(t('common.actionSuccess'));
+          void hubApi
+            .deleteOrgUnit(accessToken, targetKey, tenantId)
+            .then(async () => {
+              if (selectedKey === targetKey) setSelectedKey(fallbackParent);
+              await loadOrgUnits();
+              void message.success(t('common.actionSuccess'));
+            })
+            .catch((err: unknown) =>
+              message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+            );
         }}
       />
     </Row>
@@ -593,8 +574,15 @@ export function SysPostsPage() {
           },
         }}
         onBatchDelete={(keys) => {
-          setPosts((prev) => prev.filter((p) => !keys.includes(p.id)));
-          void message.success(t('common.actionSuccess'));
+          if (!accessToken) return;
+          void Promise.all(keys.map((id) => hubApi.deletePost(accessToken, id, tenantId)))
+            .then(async () => {
+              await loadPosts();
+              void message.success(t('common.actionSuccess'));
+            })
+            .catch((err: unknown) =>
+              message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+            );
         }}
         columns={[
           {
@@ -630,13 +618,34 @@ export function SysPostsPage() {
               <Switch
                 size="small"
                 checked={r.status === 'active'}
-                onChange={(checked) =>
+                onChange={(checked) => {
+                  if (!accessToken) return;
+                  const nextUiStatus = checked ? 'active' : 'disabled';
                   setPosts((prev) =>
-                    prev.map((it) =>
-                      it.id === r.id ? { ...it, status: checked ? 'active' : 'disabled' } : it,
-                    ),
-                  )
-                }
+                    prev.map((it) => (it.id === r.id ? { ...it, status: nextUiStatus } : it)),
+                  );
+                  void hubApi
+                    .updatePost(
+                      accessToken,
+                      r.id,
+                      {
+                        code: r.code,
+                        name: L(locale, r.name),
+                        sort_order: r.sort,
+                        status: checked ? 'enabled' : 'disabled',
+                      },
+                      tenantId,
+                    )
+                    .then(() => message.success(t('common.savedSuccess')))
+                    .catch((err: unknown) => {
+                      setPosts((prev) =>
+                        prev.map((it) =>
+                          it.id === r.id ? { ...it, status: checked ? 'disabled' : 'active' } : it,
+                        ),
+                      );
+                      void message.error(err instanceof Error ? err.message : t('common.actionFailed'));
+                    });
+                }}
               />
             ),
           },
@@ -703,50 +712,48 @@ export function SysPostsPage() {
               }
         }
         onClose={() => setFormOpen(false)}
-        onSubmit={(vals) => {
-          const nowStr = new Date().toISOString().slice(0, 16).replace('T', ' ');
-          if (editingRow) {
-            setPosts((prev) =>
-              prev
-                .map((it) =>
-                  it.id === editingRow.id
-                    ? {
-                        ...it,
-                        name: { zh: vals.name, en: vals.name },
-                        defaultRoles: { zh: vals.defaultRoles, en: vals.defaultRoles },
-                        sort: vals.sort,
-                        status: vals.status,
-                        remark: { zh: vals.remark || '', en: vals.remark || '' },
-                        updatedAt: nowStr,
-                      }
-                    : it,
-                )
-                .sort((a, b) => a.sort - b.sort),
-            );
-          } else {
-            if (accessToken && !accessToken.startsWith('demo-jwt-')) {
-              void hubApi
-                .createPost(accessToken, { code: vals.code, name: vals.name, sort_order: vals.sort }, tenantId)
-                .then(() => loadPosts())
-                .catch(() => undefined);
-            }
-            setPosts((prev) =>
-              [
-                ...prev,
+        onSubmit={async (vals) => {
+          if (!accessToken) return false;
+          try {
+            if (editingRow) {
+              await hubApi.updatePost(
+                accessToken,
+                editingRow.id,
                 {
-                  id: `pst_${Date.now()}`,
-                  code: vals.code,
-                  name: { zh: vals.name, en: vals.name },
-                  defaultRoles: { zh: vals.defaultRoles, en: vals.defaultRoles },
-                  sort: vals.sort,
-                  status: vals.status,
-                  remark: { zh: vals.remark || '', en: vals.remark || '' },
-                  updatedAt: nowStr,
+                  code: editingRow.code,
+                  name: vals.name.trim(),
+                  sort_order: vals.sort,
+                  status: vals.status === 'active' ? 'enabled' : 'disabled',
                 },
-              ].sort((a, b) => a.sort - b.sort),
-            );
+                tenantId,
+              );
+            } else {
+              const res = await hubApi.createPost(
+                accessToken,
+                { code: vals.code.trim(), name: vals.name.trim(), sort_order: vals.sort },
+                tenantId,
+              );
+              if (vals.status === 'disabled') {
+                await hubApi.updatePost(
+                  accessToken,
+                  res.id,
+                  {
+                    code: vals.code.trim(),
+                    name: vals.name.trim(),
+                    sort_order: vals.sort,
+                    status: 'disabled',
+                  },
+                  tenantId,
+                );
+              }
+            }
+            await loadPosts();
+            void message.success(t('common.savedSuccess'));
+            return true;
+          } catch (err) {
+            void message.error(err instanceof Error ? err.message : t('common.actionFailed'));
+            return false;
           }
-          void message.success(t('common.savedSuccess'));
         }}
       >
         <Form.Item name="code" label={t('common.code')} rules={[{ required: true }]}>
@@ -786,10 +793,18 @@ export function SysPostsPage() {
         confirmText={t('common.delete')}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => {
-          if (!deleteTarget) return;
-          setPosts((prev) => prev.filter((it) => it.id !== deleteTarget.id));
+          if (!deleteTarget || !accessToken) return;
+          const postId = deleteTarget.id;
           setDeleteTarget(null);
-          void message.success(t('common.actionSuccess'));
+          void hubApi
+            .deletePost(accessToken, postId, tenantId)
+            .then(async () => {
+              await loadPosts();
+              void message.success(t('common.actionSuccess'));
+            })
+            .catch((err: unknown) =>
+              message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+            );
         }}
       />
     </>
@@ -898,7 +913,7 @@ export function SysUsersPage() {
             id: u.id,
             name: { zh: u.name, en: u.name },
             phone: u.phone,
-            orgKey: '',
+            orgKey: u.primary_org_id ?? '',
             orgName: { zh: u.org_name, en: u.org_name },
             postCode: '',
             postName: { zh: '--', en: '--' },
@@ -1002,11 +1017,18 @@ export function SysUsersPage() {
               label: t('common.batchEnable'),
               icon: <CheckCircleOutlined />,
               onClick: (keys, _, clear) => {
-                setUsers((prev) =>
-                  prev.map((u) => (keys.includes(u.id) ? { ...u, status: 'active' } : u)),
-                );
-                clear();
-                void message.success(t('common.actionSuccess'));
+                if (!accessToken) return;
+                void Promise.all(
+                  keys.map((id) => hubApi.updateUser(accessToken, id, { status: 'active' }, tenantId)),
+                )
+                  .then(async () => {
+                    clear();
+                    await loadUsers();
+                    void message.success(t('common.actionSuccess'));
+                  })
+                  .catch((err: unknown) =>
+                    message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+                  );
               },
             },
             {
@@ -1014,19 +1036,31 @@ export function SysUsersPage() {
               label: t('common.batchDisable'),
               icon: <StopOutlined />,
               onClick: (keys, _, clear) => {
-                setUsers((prev) =>
-                  prev.map((u) =>
-                    !u.isBuiltin && keys.includes(u.id) ? { ...u, status: 'disabled' } : u,
-                  ),
-                );
-                clear();
-                void message.success(t('common.actionSuccess'));
+                if (!accessToken) return;
+                void Promise.all(
+                  keys.map((id) => hubApi.updateUser(accessToken, id, { status: 'disabled' }, tenantId)),
+                )
+                  .then(async () => {
+                    clear();
+                    await loadUsers();
+                    void message.success(t('common.actionSuccess'));
+                  })
+                  .catch((err: unknown) =>
+                    message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+                  );
               },
             },
           ]}
           onBatchDelete={(keys) => {
-            setUsers((prev) => prev.filter((u) => u.isBuiltin || !keys.includes(u.id)));
-            void message.success(t('common.actionSuccess'));
+            if (!accessToken) return;
+            void Promise.all(keys.map((id) => hubApi.deleteUser(accessToken, id, tenantId)))
+              .then(async () => {
+                await loadUsers();
+                void message.success(t('common.actionSuccess'));
+              })
+              .catch((err: unknown) =>
+                message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+              );
           }}
           columns={[
             {
@@ -1081,13 +1115,24 @@ export function SysUsersPage() {
                   size="small"
                   disabled={Boolean(r.isBuiltin)}
                   checked={r.status === 'active'}
-                  onChange={(checked) =>
+                  onChange={(checked) => {
+                    if (!accessToken) return;
+                    const nextStatus = checked ? 'active' : 'disabled';
                     setUsers((prev) =>
-                      prev.map((u) =>
-                        u.id === r.id ? { ...u, status: checked ? 'active' : 'disabled' } : u,
-                      ),
-                    )
-                  }
+                      prev.map((u) => (u.id === r.id ? { ...u, status: nextStatus } : u)),
+                    );
+                    void hubApi
+                      .updateUser(accessToken, r.id, { status: nextStatus }, tenantId)
+                      .then(() => message.success(t('common.savedSuccess')))
+                      .catch((err: unknown) => {
+                        setUsers((prev) =>
+                          prev.map((u) =>
+                            u.id === r.id ? { ...u, status: checked ? 'disabled' : 'active' } : u,
+                          ),
+                        );
+                        void message.error(err instanceof Error ? err.message : t('common.actionFailed'));
+                      });
+                  }}
                 />
               ),
             },
@@ -1169,61 +1214,45 @@ export function SysUsersPage() {
               }
         }
         onClose={() => setFormOpen(false)}
-        onSubmit={(vals) => {
-          const orgTarget = allOrgs.find((o) => o.key === vals.orgKey);
-          const postTarget = postChoices.find((p) => p.code === vals.postCode);
+        onSubmit={async (vals) => {
+          if (!accessToken) return false;
           const matchedRole = roleChoices.find((r) => r.name === vals.roleName);
-          if (editingRow) {
-            setUsers((prev) =>
-              prev.map((u) =>
-                u.id === editingRow.id
-                  ? {
-                      ...u,
-                      name: { zh: vals.name, en: vals.name },
-                      phone: vals.phone,
-                      orgKey: orgTarget?.key ?? '',
-                      orgName: orgTarget?.name ?? { zh: '--', en: '--' },
-                      postCode: postTarget?.code ?? '',
-                      postName: postTarget?.name ?? { zh: '--', en: '--' },
-                      roles: vals.roleName ? [{ zh: vals.roleName, en: vals.roleName }] : [],
-                      status: vals.status,
-                    }
-                  : u,
-              ),
-            );
-          } else {
-            if (accessToken) {
-              void hubApi
-                .createUser(
-                  accessToken,
-                  {
-                    phone: vals.phone,
-                    name: vals.name,
-                    primary_org_id: vals.orgKey,
-                    role_ids: matchedRole ? [matchedRole.id] : [],
-                  },
-                  tenantId,
-                )
-                .then(() => loadUsers())
-                .catch(() => undefined);
+          try {
+            if (editingRow) {
+              await hubApi.updateUser(
+                accessToken,
+                editingRow.id,
+                {
+                  phone: vals.phone.trim(),
+                  name: vals.name.trim(),
+                  primary_org_id: vals.orgKey || '',
+                  status: vals.status,
+                  role_ids: matchedRole ? [matchedRole.id] : undefined,
+                },
+                tenantId,
+              );
+            } else {
+              const res = await hubApi.createUser(
+                accessToken,
+                {
+                  phone: vals.phone.trim(),
+                  name: vals.name.trim(),
+                  primary_org_id: vals.orgKey || '',
+                  role_ids: matchedRole ? [matchedRole.id] : [],
+                },
+                tenantId,
+              );
+              if (vals.status === 'disabled') {
+                await hubApi.updateUser(accessToken, res.id, { status: 'disabled' }, tenantId);
+              }
             }
-            setUsers((prev) => [
-              {
-                id: `usr_${Date.now()}`,
-                name: { zh: vals.name, en: vals.name },
-                phone: vals.phone,
-                orgKey: orgTarget?.key ?? '',
-                orgName: orgTarget?.name ?? { zh: '--', en: '--' },
-                postCode: postTarget?.code ?? '',
-                postName: postTarget?.name ?? { zh: '--', en: '--' },
-                roles: vals.roleName ? [{ zh: vals.roleName, en: vals.roleName }] : [],
-                status: vals.status,
-                lastLoginAt: '--',
-              },
-              ...prev,
-            ]);
+            await loadUsers();
+            void message.success(t('common.savedSuccess'));
+            return true;
+          } catch (err) {
+            void message.error(err instanceof Error ? err.message : t('common.actionFailed'));
+            return false;
           }
-          void message.success(t('common.savedSuccess'));
         }}
       >
         {(form) => (
@@ -1289,13 +1318,15 @@ export function SysUsersPage() {
         confirmText={t('admin.system.resetPwd')}
         onCancel={() => setResetTarget(null)}
         onConfirm={() => {
-          if (resetTarget && accessToken && !accessToken.startsWith('demo-jwt-')) {
-            void hubApi
-              .resetUserPassword(accessToken, resetTarget.id, undefined, tenantId)
-              .catch(() => undefined);
-          }
+          if (!resetTarget || !accessToken) return;
+          const targetId = resetTarget.id;
           setResetTarget(null);
-          void message.success(t('admin.system.resetPwdSuccess'));
+          void hubApi
+            .resetUserPassword(accessToken, targetId, undefined, tenantId)
+            .then(() => message.success(t('admin.system.resetPwdSuccess')))
+            .catch((err: unknown) =>
+              message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+            );
         }}
       />
 
@@ -1306,10 +1337,18 @@ export function SysUsersPage() {
         confirmText={t('common.delete')}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => {
-          if (!deleteTarget) return;
-          setUsers((prev) => prev.filter((u) => u.id !== deleteTarget.id));
+          if (!deleteTarget || !accessToken) return;
+          const targetId = deleteTarget.id;
           setDeleteTarget(null);
-          void message.success(t('common.actionSuccess'));
+          void hubApi
+            .deleteUser(accessToken, targetId, tenantId)
+            .then(async () => {
+              await loadUsers();
+              void message.success(t('common.actionSuccess'));
+            })
+            .catch((err: unknown) =>
+              message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+            );
         }}
       />
     </Row>
@@ -1519,6 +1558,7 @@ export function SysRolesPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingRole, setEditingRole] = useState<RoleItem | null>(null);
   const [permRole, setPermRole] = useState<RoleItem | null>(null);
+  const [savingPerms, setSavingPerms] = useState(false);
   const [permExpandedKeys, setPermExpandedKeys] = useState<string[]>(ALL_PERM_EXPAND_KEYS);
   const [deleteTarget, setDeleteTarget] = useState<RoleItem | null>(null);
 
@@ -1655,8 +1695,15 @@ export function SysRolesPage() {
           },
         }}
         onBatchDelete={(keys) => {
-          setRoles((prev) => prev.filter((r) => r.isBuiltin || !keys.includes(r.id)));
-          void message.success(t('common.actionSuccess'));
+          if (!accessToken) return;
+          void Promise.all(keys.map((id) => hubApi.deleteRole(accessToken, id, tenantId)))
+            .then(async () => {
+              await loadRoles();
+              void message.success(t('common.actionSuccess'));
+            })
+            .catch((err: unknown) =>
+              message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+            );
         }}
         columns={[
           {
@@ -1789,58 +1836,39 @@ export function SysRolesPage() {
               }
         }
         onClose={() => setFormOpen(false)}
-        onSubmit={(vals) => {
-          const nowStr = new Date().toISOString().slice(0, 16).replace('T', ' ');
-          if (editingRole) {
-            setRoles((prev) =>
-              prev.map((r) =>
-                r.id === editingRole.id
-                  ? {
-                      ...r,
-                      name: { zh: vals.name, en: vals.name },
-                      levelRank: vals.levelRank,
-                      dataScope: vals.dataScope,
-                      status: vals.status,
-                      remark: { zh: vals.remark || '', en: vals.remark || '' },
-                      updatedAt: nowStr,
-                    }
-                  : r,
-              ),
-            );
-          } else {
-            if (accessToken && !accessToken.startsWith('demo-jwt-')) {
-              void hubApi
-                .createRole(
-                  accessToken,
-                  {
-                    code: vals.code,
-                    name: vals.name,
-                    data_scope: vals.dataScope,
-                    level_rank: vals.levelRank,
-                  },
-                  tenantId,
-                )
-                .then(() => loadRoles())
-                .catch(() => undefined);
+        onSubmit={async (vals) => {
+          if (!accessToken) return false;
+          try {
+            if (editingRole) {
+              await hubApi.updateRole(
+                accessToken,
+                editingRole.id,
+                {
+                  name: vals.name.trim(),
+                  data_scope: vals.dataScope,
+                  level_rank: vals.levelRank,
+                },
+                tenantId,
+              );
+            } else {
+              await hubApi.createRole(
+                accessToken,
+                {
+                  code: vals.code.trim(),
+                  name: vals.name.trim(),
+                  data_scope: vals.dataScope,
+                  level_rank: vals.levelRank,
+                },
+                tenantId,
+              );
             }
-            setRoles((prev) => [
-              ...prev,
-              {
-                id: `rol_${Date.now()}`,
-                code: vals.code,
-                name: { zh: vals.name, en: vals.name },
-                levelRank: vals.levelRank,
-                dataScope: vals.dataScope,
-                isBuiltin: false,
-                userCount: 0,
-                status: vals.status,
-                remark: { zh: vals.remark || '', en: vals.remark || '' },
-                updatedAt: nowStr,
-                checkedPerms: WORKSPACE_PERMS,
-              },
-            ]);
+            await loadRoles();
+            void message.success(t('common.savedSuccess'));
+            return true;
+          } catch (err) {
+            void message.error(err instanceof Error ? err.message : t('common.actionFailed'));
+            return false;
           }
-          void message.success(t('common.savedSuccess'));
         }}
       >
         <Form.Item name="name" label={t('common.name')} rules={[{ required: true }]}>
@@ -1887,20 +1915,27 @@ export function SysRolesPage() {
         styles={{ body: { maxHeight: '66vh', overflowY: 'auto', paddingTop: 10 } }}
         footer={
           <Flex justify="flex-end" gap={24}>
-            <Button style={{ width: 108 }} onClick={() => setPermRole(null)}>
+            <Button style={{ width: 108 }} disabled={savingPerms} onClick={() => setPermRole(null)}>
               {t('common.cancel')}
             </Button>
             <Button
               type="primary"
+              loading={savingPerms}
               style={{ minWidth: 108 }}
               onClick={() => {
-                if (livePermRole && accessToken && !accessToken.startsWith('demo-jwt-')) {
-                  void hubApi
-                    .updateRolePermissions(accessToken, livePermRole.id, livePermRole.checkedPerms, tenantId)
-                    .catch(() => undefined);
-                }
-                setPermRole(null);
-                void message.success(t('common.savedSuccess'));
+                if (!livePermRole || !accessToken) return;
+                setSavingPerms(true);
+                void hubApi
+                  .updateRolePermissions(accessToken, livePermRole.id, livePermRole.checkedPerms, tenantId)
+                  .then(async () => {
+                    setPermRole(null);
+                    await loadRoles();
+                    void message.success(t('common.savedSuccess'));
+                  })
+                  .catch((err: unknown) =>
+                    message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+                  )
+                  .finally(() => setSavingPerms(false));
               }}
             >
               {t('common.save')}
@@ -1996,10 +2031,18 @@ export function SysRolesPage() {
         confirmText={t('common.delete')}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => {
-          if (!deleteTarget) return;
-          setRoles((prev) => prev.filter((r) => r.id !== deleteTarget.id));
+          if (!deleteTarget || !accessToken) return;
+          const roleId = deleteTarget.id;
           setDeleteTarget(null);
-          void message.success(t('common.actionSuccess'));
+          void hubApi
+            .deleteRole(accessToken, roleId, tenantId)
+            .then(async () => {
+              await loadRoles();
+              void message.success(t('common.actionSuccess'));
+            })
+            .catch((err: unknown) =>
+              message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+            );
         }}
       />
     </Flex>
@@ -2056,25 +2099,55 @@ export function SysLogsPage() {
     setLoading(true);
     setLoadError(null);
     try {
-      const res = await hubApi.listAuditOperations(accessToken, tenantId);
-      setAuditRows(
-        (res.list ?? []).map((r) => ({
-          id: r.id.slice(0, 12),
-          traceId: `trc_${r.id.replace(/-/g, '').slice(0, 12)}`,
-          operator: r.operator,
-          module: r.module,
-          action: r.action,
-          requestIp: r.request_ip || '--',
-          statusCode: r.status_code,
-          createdAt: r.created_at,
-        })),
-      );
+      if (tab === 'tool') {
+        const res = await hubApi.listToolAudits(accessToken, tenantId);
+        setAuditRows(
+          (res.list ?? []).map((r) => ({
+            id: r.id.slice(0, 12),
+            traceId: `trc_${r.id.replace(/-/g, '').slice(0, 12)}`,
+            operator: r.operator,
+            module: r.target_kind === 'desktop' ? 'toolbridge' : 'mcphub',
+            action: `${r.is_write ? '[W] ' : '[R] '}${r.target_name} · ${r.tool_name}${r.result_summary ? ` (${r.result_summary})` : ''}`,
+            requestIp: `${r.duration_ms}ms`,
+            statusCode: r.ok ? 200 : 500,
+            createdAt: r.created_at,
+          })),
+        );
+      } else if (tab === 'ticket') {
+        const res = await hubApi.listConfirmTickets(accessToken, tenantId);
+        setAuditRows(
+          (res.list ?? []).map((r) => ({
+            id: r.id.slice(0, 12),
+            traceId: `tkt_${r.id.replace(/-/g, '').slice(0, 12)}`,
+            operator: r.operator,
+            module: r.target_kind === 'desktop' ? 'toolbridge' : 'agent',
+            action: `[${r.risk_level.toUpperCase()}] ${r.tool_name} · ${r.summary} (${r.status})`,
+            requestIp: r.target_name || '--',
+            statusCode: r.status === 'rejected' ? 403 : r.status === 'expired' ? 408 : 200,
+            createdAt: r.created_at,
+          })),
+        );
+      } else {
+        const res = await hubApi.listAuditOperations(accessToken, tenantId);
+        setAuditRows(
+          (res.list ?? []).map((r) => ({
+            id: r.id.slice(0, 12),
+            traceId: `trc_${r.id.replace(/-/g, '').slice(0, 12)}`,
+            operator: r.operator,
+            module: r.module,
+            action: r.action,
+            requestIp: r.request_ip || '--',
+            statusCode: r.status_code,
+            createdAt: r.created_at,
+          })),
+        );
+      }
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : t('err.network'));
     } finally {
       setLoading(false);
     }
-  }, [accessToken, t, tenantId]);
+  }, [accessToken, t, tab, tenantId]);
 
   useEffect(() => {
     void loadAuditLogs();

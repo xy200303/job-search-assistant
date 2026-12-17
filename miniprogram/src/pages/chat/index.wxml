@@ -23,17 +23,17 @@
         </view>
         <t-chat-markdown content="{{item.markdown}}" />
 
-        <view wx:if="{{item.file}}" class="mp-row-between turn-file-row">
+        <view wx:for="{{item.files}}" wx:for-item="doc" wx:key="signedPath" class="mp-row-between turn-file-row">
           <text
             class="turn-file-name"
-            data-path="{{item.file.signedPath}}"
-            data-name="{{item.file.name}}"
+            data-path="{{doc.signedPath}}"
+            data-name="{{doc.name}}"
             bindtap="onPreviewFile"
-          >{{item.file.name}}</text>
+          >{{doc.name}}</text>
           <text
             class="turn-file-forward"
-            data-path="{{item.file.signedPath}}"
-            data-name="{{item.file.name}}"
+            data-path="{{doc.signedPath}}"
+            data-name="{{doc.name}}"
             bindtap="onForwardFile"
           >转发</text>
         </view>
@@ -49,6 +49,7 @@
       bind:resolve="onResolveAction"
     />
     <view wx:else class="sender-wrap">
+      <text bindtap="onAttach">{{uploading ? '…' : attachment ? attachment.name + ' ×' : '＋'}}</text>
       <t-chat-sender
         value="{{inputValue}}"
         loading="{{isStreaming}}"

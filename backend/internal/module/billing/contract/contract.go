@@ -18,6 +18,9 @@ type HoldReceipt struct {
 
 type SettleInput struct {
 	HoldID           string
+	SessionID        string
+	ClientKind       string
+	LatencyMs        int
 	PromptTokens     int
 	CompletionTokens int
 	CachedTokens     int

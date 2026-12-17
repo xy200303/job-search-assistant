@@ -378,6 +378,9 @@ func (s *Store) BeginTurn(
 	db := s.db.DB.WithContext(ctx)
 	sessID := strings.TrimSpace(reqSessionID)
 	var maxSeq int
+	if id := strings.TrimSpace(projectID); id != "" && id != "__default__" && s.ProjectTenant(ctx, id, userID, false) != tenantID {
+		return "", 0, nil, errs.ErrForbidden
+	}
 
 	if sessID != "" {
 		var meta struct {
@@ -388,13 +391,13 @@ func (s *Store) BeginTurn(
 			SELECT s.tenant_id::text AS tenant_id,
 			       COALESCE((SELECT MAX(seq) FROM agent_messages m WHERE m.session_id = s.id), 0) AS max_seq
 			FROM agent_sessions s
-			WHERE s.id = ?
-		`, sessID).Scan(&meta).Error
+			WHERE s.id = ? AND s.user_id = ? AND s.tenant_id = ?
+		`, sessID, userID, tenantID).Scan(&meta).Error
 		if meta.TenantID != "" && meta.TenantID != tenantID {
 			return "", 0, nil, errs.ErrTenantMismatch
 		}
 		if meta.TenantID == "" {
-			sessID = ""
+			return "", 0, nil, errs.ErrForbidden
 		} else {
 			maxSeq = meta.MaxSeq
 		}

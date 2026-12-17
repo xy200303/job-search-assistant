@@ -40,6 +40,7 @@ func (h *Handler) ListDossiers(c *gin.Context) {
 		StorageDriver string  `gorm:"column:storage_driver"`
 		CreatedAt     string  `gorm:"column:created_at"`
 	}
+	p, _ := middleware.GetPrincipal(c)
 	var rows []dRow
 	_ = h.store.DB.WithContext(c.Request.Context()).Raw(`
 		SELECT d.id::text AS id, d.file_id::text AS file_id, d.session_id::text AS session_id,
@@ -48,9 +49,9 @@ func (h *Handler) ListDossiers(c *gin.Context) {
 		       to_char(d.created_at, 'YYYY-MM-DD HH24:MI') AS created_at
 		FROM dossier_files d
 		LEFT JOIN projects p ON p.id = d.project_id
-		WHERE d.tenant_id = ?
+		WHERE d.tenant_id = ? AND d.user_id = ?
 		ORDER BY d.created_at DESC LIMIT 200
-	`, tid).Scan(&rows).Error
+	`, tid, p.UserID).Scan(&rows).Error
 
 	now := time.Now()
 	out := make([]map[string]any, 0, len(rows))
@@ -79,10 +80,11 @@ func (h *Handler) ListDossiers(c *gin.Context) {
 
 func (h *Handler) DeleteDossier(c *gin.Context) {
 	dossierID := strings.TrimSpace(c.Param("id"))
+	p, _ := middleware.GetPrincipal(c)
 	var rowTenant string
 	_ = h.store.DB.WithContext(c.Request.Context()).Raw(`
-		SELECT tenant_id::text FROM dossier_files WHERE id = ?
-	`, dossierID).Scan(&rowTenant).Error
+		SELECT tenant_id::text FROM dossier_files WHERE id = ? AND user_id = ?
+	`, dossierID, p.UserID).Scan(&rowTenant).Error
 	if err := h.access.CheckRow(c, rowTenant); err != nil {
 		response.Fail(c, err)
 		return

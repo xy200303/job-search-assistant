@@ -7,6 +7,8 @@ export type AdminManageScope = 'platform' | 'tenant';
 
 const BOOT_MULTI_TENANT: boolean = import.meta.env.VITE_DEPLOYMENT_MODE !== 'standalone';
 const TOKEN_STORAGE_KEY = 'aether.access_token';
+const ADMIN_SCOPE_STORAGE_KEY = 'aether.admin_scope';
+const ADMIN_TENANT_STORAGE_KEY = 'aether.admin_tenant_id';
 
 const DEFAULT_PUBLIC_AUTH_CONFIG: PublicAuthConfigDTO = {
   multi_tenant: BOOT_MULTI_TENANT,
@@ -99,22 +101,35 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const existingToken = localStorage.getItem(TOKEN_STORAGE_KEY);
     if (existingToken && !existingToken.startsWith('demo-jwt-')) {
       try {
-        const [pubCfg, me] = await Promise.all([pubPromise, hubApi.fetchMe(existingToken)]);
+        const savedScope = localStorage.getItem(ADMIN_SCOPE_STORAGE_KEY);
+        const savedTenantId = localStorage.getItem(ADMIN_TENANT_STORAGE_KEY) || undefined;
+        const [pubCfg, me] = await Promise.all([
+          pubPromise,
+          hubApi.fetchMe(existingToken, savedTenantId),
+        ]);
+        const resolvedScope: AdminManageScope =
+          me.user.is_super_admin && me.multi_tenant
+            ? savedScope === 'tenant' || savedScope === 'platform'
+              ? savedScope
+              : 'platform'
+            : 'tenant';
+        const matchedTenant =
+          (savedTenantId && me.tenants?.find((item) => item.id === savedTenantId)) || me.tenant;
         set({
           ready: true,
           accessToken: existingToken,
           loginModalOpen: false,
           publicConfig: pubCfg,
           multiTenant: me.multi_tenant,
-          adminScope: me.user.is_super_admin && me.multi_tenant ? 'platform' : 'tenant',
-          tenantId: me.tenant.id,
-          tenantPlanCode: me.tenant.plan_code,
+          adminScope: resolvedScope,
+          tenantId: matchedTenant.id,
+          tenantPlanCode: matchedTenant.plan_code,
           isSuperAdmin: me.user.is_super_admin,
           permissions: me.user.permissions,
           liveBalance: `¥${Number(me.wallet_balance).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
           liveUserName: me.user.post_name ? `${me.user.name} · ${me.user.post_name}` : me.user.name,
           liveOrgName: me.user.org_name || '',
-          liveTenantName: me.tenant.name,
+          liveTenantName: matchedTenant.name,
         });
         return;
       } catch {
@@ -182,14 +197,24 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }),
 
   setAdminScope: (adminScope, nextTenantId) =>
-    set((s) => ({
-      adminScope: s.multiTenant ? adminScope : 'tenant',
-      tenantId: nextTenantId ?? s.tenantId,
-    })),
+    set((s) => {
+      const resolvedScope: AdminManageScope = s.multiTenant ? adminScope : 'tenant';
+      const resolvedTenantId = nextTenantId ?? s.tenantId;
+      localStorage.setItem(ADMIN_SCOPE_STORAGE_KEY, resolvedScope);
+      if (resolvedTenantId) {
+        localStorage.setItem(ADMIN_TENANT_STORAGE_KEY, resolvedTenantId);
+      }
+      return {
+        adminScope: resolvedScope,
+        tenantId: resolvedTenantId,
+      };
+    }),
 
   logoutToGuest: () => {
     const token = get().accessToken;
     localStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem(ADMIN_SCOPE_STORAGE_KEY);
+    localStorage.removeItem(ADMIN_TENANT_STORAGE_KEY);
     if (token) {
       void hubApi.logout(token).catch(() => undefined);
     }
@@ -236,13 +261,16 @@ function applyLoginPayload(
   set: (partial: Partial<AuthState> | ((s: AuthState) => Partial<AuthState>)) => void,
   res: LoginResponseDTO,
 ) {
+  const defaultScope: AdminManageScope = res.user.is_super_admin && res.multi_tenant ? 'platform' : 'tenant';
   localStorage.setItem(TOKEN_STORAGE_KEY, res.access_token);
+  localStorage.setItem(ADMIN_SCOPE_STORAGE_KEY, defaultScope);
+  localStorage.setItem(ADMIN_TENANT_STORAGE_KEY, res.tenant.id);
   set({
     ready: true,
     accessToken: res.access_token,
     loginModalOpen: false,
     multiTenant: res.multi_tenant,
-    adminScope: res.user.is_super_admin && res.multi_tenant ? 'platform' : 'tenant',
+    adminScope: defaultScope,
     tenantId: res.tenant.id,
     tenantPlanCode: res.tenant.plan_code,
     isSuperAdmin: res.user.is_super_admin,

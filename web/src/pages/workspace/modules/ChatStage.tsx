@@ -2,6 +2,7 @@ import {
   ArrowDownOutlined,
   AudioFilled,
   AudioOutlined,
+  BulbOutlined,
   CalculatorOutlined,
   CheckOutlined,
   CloudServerOutlined,
@@ -10,6 +11,7 @@ import {
   DesktopOutlined,
   DislikeFilled,
   DislikeOutlined,
+  DownOutlined,
   FileTextOutlined,
   FolderOpenOutlined,
   FundProjectionScreenOutlined,
@@ -18,14 +20,14 @@ import {
   LikeOutlined,
   LoadingOutlined,
   PlusOutlined,
+  RightOutlined,
   SafetyOutlined,
   ShareAltOutlined,
   ThunderboltOutlined,
   UploadOutlined,
 } from '@ant-design/icons';
-import { presetIconForExt } from '@/components/common/fileIcon';
 import { FileCard, Sender } from '@ant-design/x';
-import { AssistantMarkdown, ProcessGroupCollapse } from '@/components/common/ChatResponse';
+import XMarkdown from '@ant-design/x-markdown';
 import {
   App as AntdApp,
   Button,
@@ -50,16 +52,13 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hubApi } from '@/api/hubApi';
-import { EChart } from '@/components/charts/EChart';
 import { AetherLogo } from '@/components/common/AetherLogo';
-import { WorkspacePromptCard } from '@/components/common/WorkspaceUI';
 import { ArtifactFileList } from '@/components/common/ArtifactFileList';
 import { ComposerActionQueue } from '@/components/common/ComposerActionQueue';
 import { RemoteDirPickerModal } from '@/components/common/RemoteDirPickerModal';
 import type { SupportedLocale } from '@/i18n';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useChatStore } from '@/stores/useChatStore';
-import type { ChartCssPalette } from '@/theme/antdTheme';
 import {
   type BoundLocalDir,
   type DeliverableRef,
@@ -106,8 +105,345 @@ interface BrowserSpeechRecognition {
 
 type SpeechRecognitionCtor = new () => BrowserSpeechRecognition;
 
+function presetIconForExt(
+  ext: string,
+): 'default' | 'excel' | 'image' | 'markdown' | 'pdf' | 'ppt' | 'word' | 'zip' | 'javascript' | 'python' {
+  const upper = ext.toUpperCase();
+  if (upper === 'PDF') return 'pdf';
+  if (upper === 'XLSX' || upper === 'XLS' || upper === 'CSV' || upper === 'TSV') return 'excel';
+  if (upper === 'PPTX' || upper === 'PPT') return 'ppt';
+  if (upper === 'DOCX' || upper === 'DOC') return 'word';
+  if (upper === 'MD') return 'markdown';
+  if (['PNG', 'JPG', 'JPEG', 'WEBP', 'GIF', 'SVG'].includes(upper)) return 'image';
+  if (upper === 'PY') return 'python';
+  if (upper === 'JS' || upper === 'TS') return 'javascript';
+  if (upper === 'ZIP') return 'zip';
+  return 'default';
+}
 
+function formatMsSeconds(ms?: number): string | undefined {
+  if (!ms || ms <= 0) return undefined;
+  const sec = Math.max(0.1, ms / 1000);
+  return sec >= 10 ? String(Math.round(sec)) : sec.toFixed(1);
+}
 
+function formatTotalSeconds(steps: ToolCallStep[]): string {
+  const totalMs = steps.reduce((acc, s) => acc + (s.durationMs || 0), 0);
+  return formatMsSeconds(totalMs) ?? '0.1';
+}
+
+interface ProcessGroupCollapseProps {
+  entries?: ProcessEntry[];
+  thinkingText?: string;
+  thinkingMs?: number;
+  thinkingStartedAt?: number;
+  thinkingDone?: boolean;
+  steps?: ToolCallStep[];
+  isStreaming?: boolean;
+  locale: SupportedLocale;
+  onPreviewProduced?: (pf: ProducedFileItem) => void;
+}
+
+/**
+ * Chronological collapsible process card for contiguous Deep Thinking (`reasoning`) and Tool Calls (`function_call`):
+ * - Preserves exact arrival order inside the group (e.g. `Think 1 -> Tool 1 -> Think 2 -> Tool 2`)
+ * - Whenever intermediate Markdown text is emitted, the current ProcessGroupCollapse closes & auto-collapses,
+ *   the intermediate Markdown renders directly below it, and subsequent tools/thoughts open a new ProcessGroupCollapse
+ */
+function ProcessGroupCollapse({
+  entries,
+  thinkingText,
+  thinkingMs,
+  thinkingStartedAt,
+  thinkingDone = true,
+  steps,
+  isStreaming = false,
+  locale,
+  onPreviewProduced,
+}: ProcessGroupCollapseProps) {
+  const { t } = useTranslation();
+
+  const resolvedEntries = useMemo<ProcessEntry[]>(() => {
+    if (entries && entries.length > 0) return entries;
+    const built: ProcessEntry[] = [];
+    if (thinkingText && thinkingText.trim().length > 0) {
+      built.push({
+        key: 'rs_legacy',
+        kind: 'thinking',
+        text: thinkingText,
+        durationMs: thinkingMs,
+        startedAt: thinkingStartedAt,
+        done: thinkingDone,
+      });
+    }
+    for (const st of steps ?? []) {
+      built.push({ key: st.key, kind: 'tool', step: st });
+    }
+    return built;
+  }, [entries, steps, thinkingDone, thinkingMs, thinkingStartedAt, thinkingText]);
+
+  const thinkEntries = useMemo(
+    () => resolvedEntries.filter((e): e is Extract<ProcessEntry, { kind: 'thinking' }> => e.kind === 'thinking'),
+    [resolvedEntries],
+  );
+  const toolEntries = useMemo(
+    () => resolvedEntries.filter((e): e is Extract<ProcessEntry, { kind: 'tool' }> => e.kind === 'tool'),
+    [resolvedEntries],
+  );
+  const stepsList = useMemo(() => toolEntries.map((e) => e.step), [toolEntries]);
+
+  const activeThinking = thinkEntries.find((e) => !e.done);
+  const hasThinking = thinkEntries.length > 0;
+  const hasRunningStep = stepsList.some((s) => s.status === 'running');
+  const isActivelyWorking = isStreaming && (Boolean(activeThinking) || hasRunningStep);
+
+  const userToggledRef = useRef(false);
+  const [groupOpen, setGroupOpen] = useState<boolean>(() => isActivelyWorking);
+  const [openEntryKeys, setOpenEntryKeys] = useState<Record<string, boolean>>({});
+  const [nowTs, setNowTs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    if (!activeThinking?.startedAt) return undefined;
+    const timer = window.setInterval(() => {
+      setNowTs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [activeThinking?.startedAt]);
+
+  useEffect(() => {
+    if (userToggledRef.current) return;
+    setGroupOpen(isActivelyWorking);
+  }, [isActivelyWorking]);
+
+  const liveActiveThinkSec = activeThinking?.startedAt
+    ? Math.max(1, Math.round((nowTs - activeThinking.startedAt) / 1000))
+    : 1;
+
+  const totalThinkMs = useMemo(
+    () => thinkEntries.reduce((acc, e) => acc + (e.durationMs || 0), 0),
+    [thinkEntries],
+  );
+  const totalSec = useMemo(() => formatTotalSeconds(stepsList), [stepsList]);
+  const thinkSecStr = useMemo(
+    () => formatMsSeconds(totalThinkMs) ?? (activeThinking ? String(liveActiveThinkSec) : undefined),
+    [activeThinking, liveActiveThinkSec, totalThinkMs],
+  );
+
+  if (resolvedEntries.length === 0) {
+    return null;
+  }
+
+  const toggleEntry = (key: string, defaultOpen = false) => {
+    setOpenEntryKeys((prev) => ({ ...prev, [key]: !(prev[key] ?? defaultOpen) }));
+  };
+
+  const renderSummaryLabel = () => {
+    if (hasThinking && stepsList.length === 0) {
+      if (activeThinking) {
+        return (
+          <>
+            <BulbOutlined style={{ fontSize: 12.5, color: 'var(--ant-color-primary)' }} />
+            <span>{t('workspace.thinkingActive', { sec: liveActiveThinkSec })}</span>
+          </>
+        );
+      }
+      return (
+        <>
+          <BulbOutlined style={{ fontSize: 12.5 }} />
+          <span>
+            {thinkSecStr
+              ? t('workspace.thinkingDone', { sec: thinkSecStr })
+              : t('workspace.thinkingDoneShort')}
+          </span>
+        </>
+      );
+    }
+
+    if (activeThinking) {
+      return (
+        <>
+          <LoadingOutlined style={{ fontSize: 12, color: 'var(--ant-color-primary)' }} />
+          <span>{t('workspace.thinkingActive', { sec: liveActiveThinkSec })}</span>
+        </>
+      );
+    }
+
+    if (hasRunningStep) {
+      return (
+        <>
+          <LoadingOutlined style={{ fontSize: 12, color: 'var(--ant-color-primary)' }} />
+          <span>{t('workspace.processRunningTools', { count: stepsList.length })}</span>
+        </>
+      );
+    }
+
+    if (hasThinking && stepsList.length > 0) {
+      return (
+        <span>
+          {t('workspace.processCompletedWithThink', {
+            thinkSec: thinkSecStr ?? '1.0',
+            count: stepsList.length,
+          })}
+        </span>
+      );
+    }
+
+    return <span>{t('workspace.processCompleted', { count: stepsList.length, sec: totalSec })}</span>;
+  };
+
+  const singleThinkingOnly = resolvedEntries.length === 1 && resolvedEntries[0].kind === 'thinking';
+
+  return (
+    <div className={`dsh-process-group${groupOpen ? ' is-open' : ''}`}>
+      <button
+        type="button"
+        className="dsh-process-trigger"
+        aria-expanded={groupOpen}
+        onClick={() => {
+          userToggledRef.current = true;
+          setGroupOpen((v) => !v);
+        }}
+      >
+        {renderSummaryLabel()}
+        <DownOutlined className="dsh-process-chevron" />
+      </button>
+
+      {groupOpen && (
+        <div className="dsh-process-list">
+          {singleThinkingOnly && resolvedEntries[0].kind === 'thinking' ? (
+            <div className="dsh-think-body" style={{ marginInlineStart: 0 }}>
+              {resolvedEntries[0].text}
+              {!resolvedEntries[0].done && <span className="dsh-stream-caret" />}
+            </div>
+          ) : (
+            resolvedEntries.map((entry) => {
+              if (entry.kind === 'thinking') {
+                const defaultThinkOpen = !entry.done;
+                const subOpen = openEntryKeys[entry.key] ?? defaultThinkOpen;
+                const entrySec = entry.done
+                  ? formatMsSeconds(entry.durationMs)
+                  : entry.startedAt
+                    ? String(Math.max(1, Math.round((nowTs - entry.startedAt) / 1000)))
+                    : '1';
+                return (
+                  <div key={entry.key} className={`dsh-tool-item${subOpen ? ' is-open' : ''}`}>
+                    <button
+                      type="button"
+                      className="dsh-tool-row"
+                      aria-expanded={subOpen}
+                      onClick={() => toggleEntry(entry.key, defaultThinkOpen)}
+                    >
+                      <BulbOutlined
+                        style={{
+                          fontSize: 12,
+                          color: !entry.done
+                            ? 'var(--ant-color-primary)'
+                            : 'var(--ant-color-text-tertiary)',
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span className="dsh-tool-title">
+                        {!entry.done
+                          ? t('workspace.thinkingActive', { sec: entrySec })
+                          : entrySec
+                            ? t('workspace.thinkingDone', { sec: entrySec })
+                            : t('workspace.thinkingDoneShort')}
+                      </span>
+                      <RightOutlined className="dsh-tool-arrow" />
+                    </button>
+                    {subOpen && (
+                      <div className="dsh-think-body">
+                        {entry.text}
+                        {!entry.done && <span className="dsh-stream-caret" />}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+
+              const st = entry.step;
+              const stepOpen = Boolean(openEntryKeys[st.key]);
+              const isRunning = st.status === 'running';
+              const isErr = st.status === 'error';
+              const cleanArgs = st.args && st.args.trim() !== '{}' ? st.args.trim() : '';
+
+              return (
+                <div key={st.key} className={`dsh-tool-item${stepOpen ? ' is-open' : ''}`}>
+                  <button
+                    type="button"
+                    className="dsh-tool-row"
+                    aria-expanded={stepOpen}
+                    onClick={() => toggleEntry(st.key, false)}
+                  >
+                    {isRunning ? (
+                      <LoadingOutlined
+                        style={{ fontSize: 11, color: 'var(--ant-color-primary)', flexShrink: 0 }}
+                      />
+                    ) : (
+                      <span className={`dsh-tool-dot${isErr ? ' is-error' : ''}`} />
+                    )}
+                    <span className="dsh-tool-title">{L(locale, st.title)}</span>
+                    <span className="dsh-tool-duration">
+                      {isRunning ? '…' : `${st.durationMs}ms`}
+                    </span>
+                    <RightOutlined className="dsh-tool-arrow" />
+                  </button>
+
+                  {stepOpen && (
+                    <div className="dsh-tool-detail">
+                      <Flex align="center" gap={6} wrap style={{ marginBottom: 4 }}>
+                        <Tag style={{ marginInlineEnd: 0, fontSize: 11 }}>{L(locale, st.sourceLabel)}</Tag>
+                        <Typography.Text code style={{ fontSize: 11 }}>
+                          {st.toolName}
+                        </Typography.Text>
+                      </Flex>
+                      {cleanArgs && (
+                        <div
+                          style={{
+                            marginBottom: 4,
+                            fontFamily: 'var(--ant-font-family-code)',
+                            fontSize: 11.5,
+                            color: 'var(--ant-color-text-tertiary)',
+                            overflowWrap: 'anywhere',
+                          }}
+                        >
+                          {cleanArgs}
+                        </div>
+                      )}
+                      <div>{L(locale, st.detail)}</div>
+                      {st.producedFiles && st.producedFiles.length > 0 && (
+                        <Flex align="center" gap={6} wrap style={{ marginTop: 8 }}>
+                          <Typography.Text type="secondary" style={{ fontSize: 11.5 }}>
+                            {t('workspace.stepProducedFiles')}:
+                          </Typography.Text>
+                          {st.producedFiles.map((pf) => (
+                            <Tag
+                              key={pf.path}
+                              icon={<FileTextOutlined />}
+                              color="processing"
+                              style={{
+                                marginInlineEnd: 0,
+                                cursor: 'pointer',
+                                fontSize: 11.5,
+                              }}
+                              onClick={() => onPreviewProduced?.(pf)}
+                            >
+                              {pf.name} · {pf.sizeLabel}
+                            </Tag>
+                          ))}
+                        </Flex>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const LiveStreamingTurn = memo(function LiveStreamingTurn({ locale }: { locale: SupportedLocale }) {
   const { t } = useTranslation();
@@ -154,7 +490,12 @@ const LiveStreamingTurn = memo(function LiveStreamingTurn({ locale }: { locale: 
                 }
               />
             ) : (
-              <AssistantMarkdown key={blk.key} content={blk.markdown} streaming={!blk.done} />
+              <div key={blk.key} className="workspace-markdown">
+                <XMarkdown
+                  content={blk.markdown}
+                  streaming={!blk.done ? { hasNextChunk: true, tail: true } : undefined}
+                />
+              </div>
             ),
           )}
         </Flex>
@@ -235,6 +576,7 @@ export function ChatStage({ activeViewTab }: ChatStageProps) {
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
 
   const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const resumeInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const dragCounterRef = useRef(0);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
@@ -514,104 +856,6 @@ export function ChatStage({ activeViewTab }: ChatStageProps) {
     void uploadFilesToWorkspace(copied);
   };
 
-  const buildArrearsOption = useCallback(
-    (p: ChartCssPalette) => ({
-      tooltip: {
-        trigger: 'axis' as const,
-        backgroundColor: p.bgElevated,
-        borderColor: p.border,
-        textStyle: { color: p.text },
-      },
-      legend: {
-        top: 0,
-        data:
-          locale === 'en-US'
-            ? ['Overdue (CNY 10k)', 'Projected Recovery Rate (%)']
-            : ['分月欠费余额 (万元)', '预计收缴率修复曲线 (%)'],
-        textStyle: { color: p.textSecondary, fontSize: 12 },
-      },
-      grid: { left: 48, right: 48, top: 40, bottom: 24 },
-      xAxis: {
-        type: 'category' as const,
-        data: ['2026-09', '2026-10', '2026-11 (Alert)', '2026-12 (Est)'],
-        axisLabel: { color: p.textSecondary, margin: 10 },
-        axisLine: { lineStyle: { color: p.border } },
-      },
-      yAxis: [
-        {
-          type: 'value' as const,
-          name: '¥10k',
-          axisLabel: { color: p.textSecondary },
-          splitLine: { lineStyle: { color: p.border, type: 'dashed' as const } },
-        },
-        {
-          type: 'value' as const,
-          name: '%',
-          min: 60,
-          max: 100,
-          axisLabel: { color: p.textSecondary },
-          splitLine: { show: false },
-        },
-      ],
-      series: [
-        {
-          name: locale === 'en-US' ? 'Overdue (CNY 10k)' : '分月欠费余额 (万元)',
-          type: 'bar' as const,
-          barWidth: 24,
-          itemStyle: { color: p.primary, borderRadius: [4, 4, 0, 0] },
-          data: [22.4, 25.1, 41.82, 13.22],
-        },
-        {
-          name: locale === 'en-US' ? 'Projected Recovery Rate (%)' : '预计收缴率修复曲线 (%)',
-          type: 'line' as const,
-          yAxisIndex: 1,
-          smooth: true,
-          symbolSize: 6,
-          lineStyle: { width: 2 },
-          itemStyle: { color: p.success },
-          data: [86.2, 84.1, 72.4, 86.8],
-        },
-      ],
-    }),
-    [locale],
-  );
-
-  const buildBidSensitivityOption = useCallback(
-    (p: ChartCssPalette) => ({
-      tooltip: {
-        trigger: 'axis' as const,
-        backgroundColor: p.bgElevated,
-        borderColor: p.border,
-        textStyle: { color: p.text },
-      },
-      grid: { left: 52, right: 24, top: 26, bottom: 26 },
-      xAxis: {
-        type: 'category' as const,
-        data: ['75%', '78.6% (Break-Even)', '82%', '85%', '88% (Target)', '92%'],
-        axisLabel: { color: p.textSecondary },
-        axisLine: { lineStyle: { color: p.border } },
-      },
-      yAxis: {
-        type: 'value' as const,
-        name: locale === 'en-US' ? 'Net Profit (CNY 10k)' : '年净利润 (万元)',
-        axisLabel: { color: p.textSecondary },
-        splitLine: { lineStyle: { color: p.border, type: 'dashed' as const } },
-      },
-      series: [
-        {
-          type: 'line' as const,
-          smooth: true,
-          symbolSize: 6,
-          lineStyle: { width: 2 },
-          areaStyle: { opacity: 0.08 },
-          itemStyle: { color: p.primary },
-          data: [-32.8, 0, 31.4, 58.9, 86.45, 123.2],
-        },
-      ],
-    }),
-    [locale],
-  );
-
   const handleSubmit = (raw?: string) => {
     const baseText = (raw ?? inputVal).trim();
     const isPromptShortcut = raw !== undefined;
@@ -782,6 +1026,17 @@ export function ChatStage({ activeViewTab }: ChatStageProps) {
     return (
       <>
         <input
+          ref={resumeInputRef}
+          type="file"
+          accept=".pdf,.doc,.docx,.txt,.md,.png,.jpg,.jpeg"
+          hidden
+          onChange={(event) => {
+            if (!event.target.files?.length) return;
+            setInputVal((value) => value.trim() || t('workspace.resumePrompt'));
+            handleFileChange(event);
+          }}
+        />
+        <input
           ref={fileInputRef}
           type="file"
           multiple
@@ -873,6 +1128,15 @@ export function ChatStage({ activeViewTab }: ChatStageProps) {
                     placement="topLeft"
                     menu={{
                       items: [
+                        {
+                          key: 'upload_resume',
+                          icon: <UploadOutlined />,
+                          label: t('workspace.uploadResume'),
+                          onClick: () => {
+                            if (!accessToken) return openLoginModal();
+                            resumeInputRef.current?.click();
+                          },
+                        },
                         {
                           key: 'upload_sandbox',
                           icon: <UploadOutlined />,
@@ -1130,14 +1394,21 @@ export function ChatStage({ activeViewTab }: ChatStageProps) {
 
           <div className="dsh-hero-grid">
             {promptItems.map((it) => (
-              <WorkspacePromptCard
+              <button
                 key={it.key}
-                icon={it.icon}
-                toneClass={it.toneClass}
-                label={it.label}
-                description={it.description}
+                type="button"
+                className="dsh-hero-card"
                 onClick={() => handleSubmit(it.description)}
-              />
+              >
+                <span className={`dsh-hero-card-icon ${it.toneClass}`}>{it.icon}</span>
+                <span className="dsh-hero-card-body">
+                  <span className="dsh-hero-card-title">
+                    <span>{it.label}</span>
+                    <RightOutlined className="dsh-hero-card-arrow" />
+                  </span>
+                  <span className="dsh-hero-card-desc">{it.description}</span>
+                </span>
+              </button>
             ))}
           </div>
         </div>
@@ -1462,32 +1733,10 @@ export function ChatStage({ activeViewTab }: ChatStageProps) {
                 onPreviewProduced={previewProducedFile}
               />
             ) : (
-              <AssistantMarkdown key={blk.key} content={blk.markdown} />
+              <div key={blk.key} className="workspace-markdown">
+                <XMarkdown content={blk.markdown} />
+              </div>
             ),
-          )}
-
-          {turn.chartKind === 'arrears_breakdown' && (
-            <div
-              style={{
-                padding: '14px 14px 8px',
-                borderRadius: 8,
-                border: '0.5px solid var(--ant-color-border)',
-              }}
-            >
-              <EChart buildOption={buildArrearsOption} height={228} />
-            </div>
-          )}
-
-          {turn.chartKind === 'bid_sensitivity' && (
-            <div
-              style={{
-                padding: '14px 14px 8px',
-                borderRadius: 8,
-                border: '0.5px solid var(--ant-color-border)',
-              }}
-            >
-              <EChart buildOption={buildBidSensitivityOption} height={220} />
-            </div>
           )}
 
           {turn.deliverables && turn.deliverables.length > 0 && (

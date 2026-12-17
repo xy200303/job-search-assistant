@@ -16,7 +16,6 @@ import {
   SafetyCertificateOutlined,
   SettingOutlined,
   SlidersOutlined,
-  SolutionOutlined,
   TeamOutlined,
   ThunderboltOutlined,
   WalletOutlined,
@@ -52,7 +51,6 @@ const ADMIN_ICON_REGISTRY: Record<AdminIconKey, ReactNode> = {
   'cloud-server': <CloudServerOutlined />,
   sliders: <SlidersOutlined />,
   book: <BookOutlined />,
-  career: <SolutionOutlined />,
 };
 
 export function renderAdminMenuIcon(iconKey: AdminIconKey): ReactNode {

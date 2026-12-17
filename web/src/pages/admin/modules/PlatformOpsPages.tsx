@@ -185,18 +185,16 @@ export function PlatformTenantsPage() {
             label: t('common.batchEnable'),
             icon: <CheckCircleOutlined />,
             onClick: (keys, _, clear) => {
-              if (accessToken && !accessToken.startsWith('demo-jwt-')) {
-                for (const id of keys) {
-                  if (!id.startsWith('ten_')) {
-                    void hubApi.updateTenantStatus(accessToken, id, 'active').catch(() => undefined);
-                  }
-                }
-              }
-              setTenants((prev) =>
-                prev.map((item) => (keys.includes(item.id) ? { ...item, status: 'active' } : item)),
-              );
-              clear();
-              void message.success(t('common.actionSuccess'));
+              if (!accessToken) return;
+              void Promise.all(keys.map((id) => hubApi.updateTenantStatus(accessToken, id, 'active')))
+                .then(async () => {
+                  clear();
+                  await loadTenants();
+                  void message.success(t('common.actionSuccess'));
+                })
+                .catch((err: unknown) =>
+                  message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+                );
             },
           },
           {
@@ -204,24 +202,29 @@ export function PlatformTenantsPage() {
             label: t('common.batchDisable'),
             icon: <StopOutlined />,
             onClick: (keys, _, clear) => {
-              if (accessToken && !accessToken.startsWith('demo-jwt-')) {
-                for (const id of keys) {
-                  if (!id.startsWith('ten_')) {
-                    void hubApi.updateTenantStatus(accessToken, id, 'suspended').catch(() => undefined);
-                  }
-                }
-              }
-              setTenants((prev) =>
-                prev.map((item) => (keys.includes(item.id) ? { ...item, status: 'suspended' } : item)),
-              );
-              clear();
-              void message.success(t('common.actionSuccess'));
+              if (!accessToken) return;
+              void Promise.all(keys.map((id) => hubApi.updateTenantStatus(accessToken, id, 'suspended')))
+                .then(async () => {
+                  clear();
+                  await loadTenants();
+                  void message.success(t('common.actionSuccess'));
+                })
+                .catch((err: unknown) =>
+                  message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+                );
             },
           },
         ]}
         onBatchDelete={(keys) => {
-          setTenants((prev) => prev.filter((item) => !keys.includes(item.id)));
-          void message.success(t('common.actionSuccess'));
+          if (!accessToken) return;
+          void Promise.all(keys.map((id) => hubApi.deleteTenant(accessToken, id)))
+            .then(async () => {
+              await loadTenants();
+              void message.success(t('common.actionSuccess'));
+            })
+            .catch((err: unknown) =>
+              message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+            );
         }}
         columns={[
           {
@@ -361,63 +364,31 @@ export function PlatformTenantsPage() {
             : { plan: 'enterprise', dailyAutoCapYuan: '80.00' }
         }
         onClose={() => setFormOpen(false)}
-        onSubmit={(vals) => {
-          if (editingRow) {
-            setTenants((prev) =>
-              prev.map((it) =>
-                it.id === editingRow.id
-                  ? {
-                      ...it,
-                      name: { zh: vals.name, en: vals.name },
-                      plan: vals.plan,
-                      dailyAutoCapYuan: vals.dailyAutoCapYuan,
-                    }
-                  : it,
-              ),
-            );
-          } else {
-            const cleanCap = vals.dailyAutoCapYuan.replace(/,/g, '').trim();
-            if (accessToken && !accessToken.startsWith('demo-jwt-')) {
-              void hubApi
-                .createTenant(accessToken, {
-                  code: vals.code,
-                  name: vals.name,
-                  plan_code: vals.plan,
-                  daily_auto_cap: cleanCap,
-                })
-                .then((res) => {
-                  setTenants((prev) => [
-                    {
-                      id: res.id,
-                      code: vals.code,
-                      name: { zh: vals.name, en: vals.name },
-                      plan: vals.plan,
-                      balanceYuan: '0.00',
-                      dailyAutoCapYuan: cleanCap,
-                      status: 'active',
-                      createdAt: new Date().toISOString().slice(0, 10),
-                    },
-                    ...prev,
-                  ]);
-                })
-                .catch(() => undefined);
+        onSubmit={async (vals) => {
+          if (!accessToken) return false;
+          const cleanCap = vals.dailyAutoCapYuan.replace(/,/g, '').trim();
+          try {
+            if (editingRow) {
+              await hubApi.updateTenant(accessToken, editingRow.id, {
+                name: vals.name.trim(),
+                plan_code: vals.plan,
+                daily_auto_cap: cleanCap,
+              });
             } else {
-              setTenants((prev) => [
-                {
-                  id: `ten_${Date.now()}`,
-                  code: vals.code,
-                  name: { zh: vals.name, en: vals.name },
-                  plan: vals.plan,
-                  balanceYuan: '1,000.00',
-                  dailyAutoCapYuan: vals.dailyAutoCapYuan,
-                  status: 'active',
-                  createdAt: new Date().toISOString().slice(0, 10),
-                },
-                ...prev,
-              ]);
+              await hubApi.createTenant(accessToken, {
+                code: vals.code.trim(),
+                name: vals.name.trim(),
+                plan_code: vals.plan,
+                daily_auto_cap: cleanCap,
+              });
             }
+            await loadTenants();
+            void message.success(t('common.savedSuccess'));
+            return true;
+          } catch (err) {
+            void message.error(err instanceof Error ? err.message : t('common.actionFailed'));
+            return false;
           }
-          void message.success(t('common.savedSuccess'));
         }}
       >
         <Form.Item name="code" label={t('admin.platform.tenantCode')} rules={[{ required: true }]}>
@@ -444,33 +415,23 @@ export function PlatformTenantsPage() {
         title={grantTarget ? `${t('admin.platform.topupGrant')} · ${L(locale, grantTarget.name)}` : ''}
         initialValues={{ changeKind: 'topup', amount: '5,000.00' }}
         onClose={() => setGrantTarget(null)}
-        onSubmit={(vals) => {
-          if (!grantTarget) return;
+        onSubmit={async (vals) => {
+          if (!grantTarget || !accessToken) return false;
           const cleanAmt = vals.amount.replace(/,/g, '').trim();
-          const addNum = Number(cleanAmt) || 0;
-          if (accessToken && !accessToken.startsWith('demo-jwt-')) {
-            void hubApi
-              .grantTenantWallet(accessToken, {
-                tenant_id: grantTarget.id,
-                change_type: vals.changeKind,
-                amount: cleanAmt,
-                remark: vals.remark,
-              })
-              .then(() => loadTenants())
-              .catch(() => undefined);
+          try {
+            await hubApi.grantTenantWallet(accessToken, {
+              tenant_id: grantTarget.id,
+              change_type: vals.changeKind,
+              amount: cleanAmt,
+              remark: vals.remark,
+            });
+            await loadTenants();
+            void message.success(t('common.actionSuccess'));
+            return true;
+          } catch (err) {
+            void message.error(err instanceof Error ? err.message : t('common.actionFailed'));
+            return false;
           }
-          setTenants((prev) =>
-            prev.map((it) => {
-              if (it.id !== grantTarget.id) return it;
-              const cur = Number(it.balanceYuan.replace(/,/g, '')) || 0;
-              const nextFormatted = (cur + addNum).toLocaleString('en-US', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              });
-              return { ...it, balanceYuan: nextFormatted };
-            }),
-          );
-          void message.success(t('common.actionSuccess'));
         }}
       >
         <Form.Item name="changeKind" label={t('admin.platform.grantTypeLabel')}>
@@ -496,15 +457,18 @@ export function PlatformTenantsPage() {
         confirmText={t('admin.platform.suspendTenant')}
         onCancel={() => setSuspendTarget(null)}
         onConfirm={() => {
-          if (!suspendTarget) return;
-          if (accessToken && !accessToken.startsWith('demo-jwt-')) {
-            void hubApi.updateTenantStatus(accessToken, suspendTarget.id, 'suspended').catch(() => undefined);
-          }
-          setTenants((prev) =>
-            prev.map((item) => (item.id === suspendTarget.id ? { ...item, status: 'suspended' } : item)),
-          );
+          if (!suspendTarget || !accessToken) return;
+          const targetId = suspendTarget.id;
           setSuspendTarget(null);
-          void message.success(t('common.actionSuccess'));
+          void hubApi
+            .updateTenantStatus(accessToken, targetId, 'suspended')
+            .then(async () => {
+              await loadTenants();
+              void message.success(t('common.actionSuccess'));
+            })
+            .catch((err: unknown) =>
+              message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+            );
         }}
       />
 
@@ -515,10 +479,18 @@ export function PlatformTenantsPage() {
         confirmText={t('common.delete')}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => {
-          if (!deleteTarget) return;
-          setTenants((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+          if (!deleteTarget || !accessToken) return;
+          const targetId = deleteTarget.id;
           setDeleteTarget(null);
-          void message.success(t('common.actionSuccess'));
+          void hubApi
+            .deleteTenant(accessToken, targetId)
+            .then(async () => {
+              await loadTenants();
+              void message.success(t('common.actionSuccess'));
+            })
+            .catch((err: unknown) =>
+              message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+            );
         }}
       />
     </>
@@ -727,7 +699,15 @@ export function SysConfigsPage() {
             defaultValue: c.default_val,
             allowOverride: c.allow_override,
             tenantOverrides: overrides,
-            isBuiltin: true,
+            isBuiltin: [
+              'client.',
+              'billing.',
+              'event.',
+              'security.',
+              'auth.',
+              'sandbox.',
+              'storage.',
+            ].some((prefix) => c.key.startsWith(prefix)),
             desc: { zh: c.description || c.key, en: c.description || c.key },
             updatedAt: '--',
           };
@@ -758,24 +738,16 @@ export function SysConfigsPage() {
   );
 
   const resetTenantOverride = (row: SysConfigRow) => {
-    if (accessToken && !accessToken.startsWith('demo-jwt-')) {
-      void hubApi
-        .upsertSysConfigOverride(accessToken, row.key, { value: '', reset: true }, tenantId)
-        .catch(() => undefined);
-    }
-    setRows((prev) =>
-      prev.map((it) => {
-        if (it.id !== row.id) return it;
-        const nextMap = { ...it.tenantOverrides };
-        delete nextMap[tenantId];
-        return {
-          ...it,
-          tenantOverrides: nextMap,
-          updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
-        };
-      }),
-    );
-    void message.success(t('admin.platform.resetDefaultSuccess'));
+    if (!accessToken) return;
+    void hubApi
+      .upsertSysConfigOverride(accessToken, row.key, { value: '', reset: true }, tenantId)
+      .then(async () => {
+        await loadConfigList();
+        void message.success(t('admin.platform.resetDefaultSuccess'));
+      })
+      .catch((err: unknown) =>
+        message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+      );
   };
 
   return (
@@ -892,8 +864,18 @@ export function SysConfigsPage() {
         onBatchDelete={
           effectiveScope === 'platform'
             ? (keys) => {
-                setRows((prev) => prev.filter((it) => it.isBuiltin || !keys.includes(it.id)));
-                void message.success(t('common.actionSuccess'));
+                if (!accessToken) return;
+                const targets = rows.filter((r) => !r.isBuiltin && keys.includes(r.id));
+                void Promise.all(
+                  targets.map((r) => hubApi.deletePlatformSysConfig(accessToken, r.key)),
+                )
+                  .then(async () => {
+                    await loadConfigList();
+                    void message.success(t('common.actionSuccess'));
+                  })
+                  .catch((err: unknown) =>
+                    message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+                  );
               }
             : undefined
         }
@@ -1092,91 +1074,48 @@ export function SysConfigsPage() {
             : { group: 'event', type: 'string', allowOverride: true }
         }
         onClose={() => setFormOpen(false)}
-        onSubmit={(vals) => {
-          const nowStr = new Date().toISOString().slice(0, 16).replace('T', ' ');
-          if (effectiveScope === 'tenant' && editingRow) {
-            if (accessToken && !accessToken.startsWith('demo-jwt-')) {
-              void hubApi
-                .upsertSysConfigOverride(accessToken, editingRow.key, { value: vals.value }, tenantId)
-                .catch(() => undefined);
+        onSubmit={async (vals) => {
+          if (!accessToken) return false;
+          try {
+            if (effectiveScope === 'tenant' && editingRow) {
+              await hubApi.upsertSysConfigOverride(
+                accessToken,
+                editingRow.key,
+                { value: vals.value },
+                tenantId,
+              );
+              await loadConfigList();
+              void message.success(t('common.savedSuccess'));
+              return true;
             }
-            setRows((prev) =>
-              prev.map((it) =>
-                it.id === editingRow.id
-                  ? {
-                      ...it,
-                      tenantOverrides: { ...it.tenantOverrides, [tenantId]: vals.value },
-                      updatedAt: nowStr,
-                    }
-                  : it,
-              ),
-            );
-            void message.success(t('common.savedSuccess'));
-            return;
-          }
 
-          if (editingRow) {
-            if (accessToken) {
-              void hubApi
-                .upsertPlatformSysConfig(accessToken, editingRow.key, {
-                  config_group: vals.group,
-                  value: vals.value,
-                  allow_override: vals.allowOverride,
-                  description: vals.desc || vals.name,
-                })
-                .then(() => {
-                  if (editingRow.key.startsWith('auth.')) {
-                    void refreshPublicAuthConfig();
-                  }
-                })
-                .catch(() => undefined);
+            if (editingRow) {
+              await hubApi.upsertPlatformSysConfig(accessToken, editingRow.key, {
+                config_group: vals.group,
+                value: vals.value,
+                allow_override: vals.allowOverride,
+                description: vals.desc || vals.name,
+              });
+              if (editingRow.key.startsWith('auth.')) {
+                void refreshPublicAuthConfig();
+              }
+            } else {
+              await hubApi.upsertPlatformSysConfig(accessToken, vals.key.trim(), {
+                key: vals.key.trim(),
+                config_group: vals.group,
+                value: vals.value,
+                value_type: vals.type,
+                allow_override: vals.allowOverride,
+                description: vals.desc || vals.name,
+              });
             }
-            setRows((prev) =>
-              prev.map((it) =>
-                it.id === editingRow.id
-                  ? {
-                      ...it,
-                      name: { zh: vals.name, en: vals.name },
-                      group: vals.group,
-                      defaultValue: vals.value,
-                      allowOverride: vals.allowOverride,
-                      desc: { zh: vals.desc || '', en: vals.desc || '' },
-                      updatedAt: nowStr,
-                    }
-                  : it,
-              ),
-            );
-          } else {
-            if (accessToken) {
-              void hubApi
-                .upsertPlatformSysConfig(accessToken, vals.key, {
-                  key: vals.key,
-                  config_group: vals.group,
-                  value: vals.value,
-                  value_type: vals.type,
-                  allow_override: vals.allowOverride,
-                  description: vals.desc || vals.name,
-                })
-                .catch(() => undefined);
-            }
-            setRows((prev) => [
-              {
-                id: `cfg_${Date.now()}`,
-                name: { zh: vals.name, en: vals.name },
-                key: vals.key,
-                group: vals.group,
-                type: vals.type,
-                defaultValue: vals.value,
-                allowOverride: vals.allowOverride,
-                tenantOverrides: {},
-                isBuiltin: false,
-                desc: { zh: vals.desc || '', en: vals.desc || '' },
-                updatedAt: nowStr,
-              },
-              ...prev,
-            ]);
+            await loadConfigList();
+            void message.success(t('common.savedSuccess'));
+            return true;
+          } catch (err) {
+            void message.error(err instanceof Error ? err.message : t('common.actionFailed'));
+            return false;
           }
-          void message.success(t('common.savedSuccess'));
         }}
       >
         {effectiveScope === 'tenant' && editingRow ? (
@@ -1256,10 +1195,18 @@ export function SysConfigsPage() {
         confirmText={t('common.delete')}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => {
-          if (!deleteTarget) return;
-          setRows((prev) => prev.filter((it) => it.id !== deleteTarget.id));
+          if (!deleteTarget || !accessToken) return;
+          const targetKey = deleteTarget.key;
           setDeleteTarget(null);
-          void message.success(t('common.actionSuccess'));
+          void hubApi
+            .deletePlatformSysConfig(accessToken, targetKey)
+            .then(async () => {
+              await loadConfigList();
+              void message.success(t('common.actionSuccess'));
+            })
+            .catch((err: unknown) =>
+              message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+            );
         }}
       />
     </>
@@ -1321,7 +1268,7 @@ export function SysDictsPage() {
             code: tp.code,
             name: { zh: tp.name, en: tp.name },
             status: tp.status === 'disabled' ? ('disabled' as const) : ('active' as const),
-            isBuiltin: true,
+            isBuiltin: tp.code === 'event_severity' || tp.code === 'project_format',
             scopeOwner: 'platform' as const,
             remark: { zh: '', en: '' },
             createdAt: '--',
@@ -1477,21 +1424,17 @@ export function SysDictsPage() {
             },
           }}
           onBatchDelete={(keys) => {
-            setDicts((prev) =>
-              prev.map((d) =>
-                d.id !== activeDict.id
-                  ? d
-                  : {
-                      ...d,
-                      items: d.items.filter(
-                        (it) =>
-                          (effectiveScope === 'tenant' && it.scopeOwner !== 'tenant') ||
-                          !keys.includes(it.id),
-                      ),
-                    },
-              ),
-            );
-            void message.success(t('common.actionSuccess'));
+            if (!accessToken) return;
+            void Promise.all(
+              keys.map((id) => hubApi.deleteDictItem(accessToken, activeDict.code, id, tenantId)),
+            )
+              .then(async () => {
+                await loadDicts();
+                void message.success(t('common.actionSuccess'));
+              })
+              .catch((err: unknown) =>
+                message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+              );
           }}
           columns={[
             {
@@ -1624,51 +1567,43 @@ export function SysDictsPage() {
                 }
           }
           onClose={() => setItemDrawerOpen(false)}
-          onSubmit={(vals) => {
-            const nowStr = new Date().toISOString().slice(0, 16).replace('T', ' ');
-            setDicts((prev) =>
-              prev.map((d) => {
-                if (d.id !== activeDict.id) return d;
-                if (editingItem) {
-                  return {
-                    ...d,
-                    items: d.items
-                      .map((it) =>
-                        it.id === editingItem.id
-                          ? {
-                              ...it,
-                              label: { zh: vals.label, en: vals.label },
-                              value: vals.value,
-                              tagColor: vals.tagColor,
-                              sort: vals.sort,
-                              status: vals.status,
-                              remark: { zh: vals.remark || '', en: vals.remark || '' },
-                              updatedAt: nowStr,
-                            }
-                          : it,
-                      )
-                      .sort((a, b) => a.sort - b.sort),
-                  };
-                }
-                const nextItem: DictDataItem = {
-                  id: `dd_${Date.now()}`,
-                  label: { zh: vals.label, en: vals.label },
-                  value: vals.value,
-                  tagColor: vals.tagColor,
-                  sort: vals.sort,
-                  status: vals.status,
-                  scopeOwner: effectiveScope,
-                  tenantId: effectiveScope === 'tenant' ? tenantId : undefined,
-                  remark: { zh: vals.remark || '', en: vals.remark || '' },
-                  updatedAt: nowStr,
-                };
-                return {
-                  ...d,
-                  items: [...d.items, nextItem].sort((a, b) => a.sort - b.sort),
-                };
-              }),
-            );
-            void message.success(t('common.savedSuccess'));
+          onSubmit={async (vals) => {
+            if (!accessToken) return false;
+            try {
+              if (editingItem) {
+                await hubApi.updateDictItem(
+                  accessToken,
+                  activeDict.code,
+                  editingItem.id,
+                  {
+                    label: vals.label.trim(),
+                    value: vals.value.trim(),
+                    sort_order: vals.sort,
+                    tag_color: vals.tagColor,
+                  },
+                  tenantId,
+                );
+              } else {
+                await hubApi.createDictItem(
+                  accessToken,
+                  activeDict.code,
+                  {
+                    label: vals.label.trim(),
+                    value: vals.value.trim(),
+                    sort_order: vals.sort,
+                    tag_color: vals.tagColor,
+                  },
+                  effectiveScope,
+                  tenantId,
+                );
+              }
+              await loadDicts();
+              void message.success(t('common.savedSuccess'));
+              return true;
+            } catch (err) {
+              void message.error(err instanceof Error ? err.message : t('common.actionFailed'));
+              return false;
+            }
           }}
         >
           <Form.Item label={t('admin.platform.dictType')}>
@@ -1714,16 +1649,18 @@ export function SysDictsPage() {
           confirmText={t('common.delete')}
           onCancel={() => setDeletingItem(null)}
           onConfirm={() => {
-            if (!deletingItem) return;
-            setDicts((prev) =>
-              prev.map((d) =>
-                d.id !== activeDict.id
-                  ? d
-                  : { ...d, items: d.items.filter((it) => it.id !== deletingItem.id) },
-              ),
-            );
+            if (!deletingItem || !accessToken) return;
+            const itemId = deletingItem.id;
             setDeletingItem(null);
-            void message.success(t('common.actionSuccess'));
+            void hubApi
+              .deleteDictItem(accessToken, activeDict.code, itemId, tenantId)
+              .then(async () => {
+                await loadDicts();
+                void message.success(t('common.actionSuccess'));
+              })
+              .catch((err: unknown) =>
+                message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+              );
           }}
         />
       </>
@@ -1784,15 +1721,18 @@ export function SysDictsPage() {
           },
         }}
         onBatchDelete={(keys) => {
-          setDicts((prev) =>
-            prev.filter(
-              (d) =>
-                d.isBuiltin ||
-                (effectiveScope === 'tenant' && d.scopeOwner !== 'tenant') ||
-                !keys.includes(d.id),
-            ),
-          );
-          void message.success(t('common.actionSuccess'));
+          if (!accessToken) return;
+          const targets = dicts.filter((d) => !d.isBuiltin && keys.includes(d.id));
+          void Promise.all(
+            targets.map((d) => hubApi.deleteDictType(accessToken, d.code, tenantId)),
+          )
+            .then(async () => {
+              await loadDicts();
+              void message.success(t('common.actionSuccess'));
+            })
+            .catch((err: unknown) =>
+              message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+            );
         }}
         columns={[
           {
@@ -1855,13 +1795,33 @@ export function SysDictsPage() {
                   size="small"
                   disabled={readOnly}
                   checked={r.status === 'active'}
-                  onChange={(checked) =>
+                  onChange={(checked) => {
+                    if (!accessToken) return;
                     setDicts((prev) =>
                       prev.map((d) =>
                         d.id === r.id ? { ...d, status: checked ? 'active' : 'disabled' } : d,
                       ),
-                    )
-                  }
+                    );
+                    void hubApi
+                      .updateDictType(
+                        accessToken,
+                        r.code,
+                        {
+                          name: L(locale, r.name),
+                          status: checked ? 'enabled' : 'disabled',
+                        },
+                        tenantId,
+                      )
+                      .then(() => message.success(t('common.savedSuccess')))
+                      .catch((err: unknown) => {
+                        setDicts((prev) =>
+                          prev.map((d) =>
+                            d.id === r.id ? { ...d, status: checked ? 'disabled' : 'active' } : d,
+                          ),
+                        );
+                        void message.error(err instanceof Error ? err.message : t('common.actionFailed'));
+                      });
+                  }}
                 />
               );
             },
@@ -1936,38 +1896,37 @@ export function SysDictsPage() {
             : { status: 'active' }
         }
         onClose={() => setTypeDrawerOpen(false)}
-        onSubmit={(vals) => {
-          if (editingType) {
-            setDicts((prev) =>
-              prev.map((d) =>
-                d.id === editingType.id
-                  ? {
-                      ...d,
-                      name: { zh: vals.name, en: vals.name },
-                      status: vals.status,
-                      remark: { zh: vals.remark || '', en: vals.remark || '' },
-                    }
-                  : d,
-              ),
-            );
-          } else {
-            setDicts((prev) => [
-              {
-                id: `dict_${Date.now()}`,
-                code: vals.code,
-                name: { zh: vals.name, en: vals.name },
-                status: vals.status,
-                isBuiltin: false,
-                scopeOwner: effectiveScope,
-                tenantId: effectiveScope === 'tenant' ? tenantId : undefined,
-                remark: { zh: vals.remark || '', en: vals.remark || '' },
-                createdAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
-                items: [],
-              },
-              ...prev,
-            ]);
+        onSubmit={async (vals) => {
+          if (!accessToken) return false;
+          try {
+            if (editingType) {
+              await hubApi.updateDictType(
+                accessToken,
+                editingType.code,
+                {
+                  name: vals.name.trim(),
+                  status: vals.status === 'active' ? 'enabled' : 'disabled',
+                },
+                tenantId,
+              );
+            } else {
+              await hubApi.createDictType(
+                accessToken,
+                {
+                  code: vals.code.trim(),
+                  name: vals.name.trim(),
+                  status: vals.status === 'active' ? 'enabled' : 'disabled',
+                },
+                tenantId,
+              );
+            }
+            await loadDicts();
+            void message.success(t('common.savedSuccess'));
+            return true;
+          } catch (err) {
+            void message.error(err instanceof Error ? err.message : t('common.actionFailed'));
+            return false;
           }
-          void message.success(t('common.savedSuccess'));
         }}
       >
         <Form.Item name="name" label={t('admin.platform.dictName')} rules={[{ required: true }]}>
@@ -2003,10 +1962,18 @@ export function SysDictsPage() {
         confirmText={t('common.delete')}
         onCancel={() => setDeletingType(null)}
         onConfirm={() => {
-          if (!deletingType) return;
-          setDicts((prev) => prev.filter((d) => d.id !== deletingType.id));
+          if (!deletingType || !accessToken) return;
+          const targetCode = deletingType.code;
           setDeletingType(null);
-          void message.success(t('common.actionSuccess'));
+          void hubApi
+            .deleteDictType(accessToken, targetCode, tenantId)
+            .then(async () => {
+              await loadDicts();
+              void message.success(t('common.actionSuccess'));
+            })
+            .catch((err: unknown) =>
+              message.error(err instanceof Error ? err.message : t('common.actionFailed')),
+            );
         }}
       />
     </>

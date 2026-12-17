@@ -2,6 +2,7 @@ package iam
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -16,6 +17,7 @@ import (
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/jwt"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/opregistry"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/redisstore"
+	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/sms"
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
@@ -24,17 +26,17 @@ import (
 var phonePattern = regexp.MustCompile(`^1\d{10}$`)
 
 type PublicAuthConfigDTO struct {
-	MultiTenant         bool   `json:"multi_tenant"`
-	RegisterEnabled     bool   `json:"register_enabled"`
-	AllowCreateTenant   bool   `json:"allow_create_tenant"`
-	SMSLoginEnabled     bool   `json:"sms_login_enabled"`
-	WeChatEnabled       bool   `json:"wechat_login_enabled"`
-	WeChatWebEnabled    bool   `json:"wechat_web_enabled"`
-	WeChatAppEnabled    bool   `json:"wechat_app_enabled"`
-	WeChatConfigured    bool   `json:"wechat_configured"`
-	WeChatAppConfigured bool   `json:"wechat_app_configured"`
-	WeChatAppID         string `json:"wechat_app_id"`
-	WeChatRedirectURI   string `json:"wechat_redirect_uri"`
+	MultiTenant        bool   `json:"multi_tenant"`
+	RegisterEnabled    bool   `json:"register_enabled"`
+	AllowCreateTenant  bool   `json:"allow_create_tenant"`
+	SMSLoginEnabled    bool   `json:"sms_login_enabled"`
+	WeChatEnabled      bool   `json:"wechat_login_enabled"`
+	WeChatWebEnabled   bool   `json:"wechat_web_enabled"`
+	WeChatAppEnabled   bool   `json:"wechat_app_enabled"`
+	WeChatConfigured   bool   `json:"wechat_configured"`
+	WeChatAppConfigured bool  `json:"wechat_app_configured"`
+	WeChatAppID        string `json:"wechat_app_id"`
+	WeChatRedirectURI  string `json:"wechat_redirect_uri"`
 }
 
 type AdminAuthSettingsDTO struct {
@@ -91,7 +93,7 @@ type wechatBindPayload struct {
 func (s *Service) readEffectiveSysConfigMap(ctx context.Context, tenantID string) map[string]string {
 	out := map[string]string{
 		"auth.register_enabled":             "true",
-		"auth.register_allow_create_tenant": "false",
+		"auth.register_allow_create_tenant": "true",
 		"auth.sms_login_enabled":            "false",
 		"auth.wechat_login_enabled":         "true",
 		"auth.wechat_app_id":                "",
@@ -134,10 +136,23 @@ func maskAppID(raw string) string {
 	return s[:4] + "••••" + s[len(s)-4:]
 }
 
+func (s *Service) smsEnvReady() bool {
+	if s.sms != nil {
+		return s.sms.Enabled()
+	}
+	return s.cfg != nil &&
+		s.cfg.SMS.Enabled &&
+		s.cfg.SMS.SecretID != "" &&
+		s.cfg.SMS.SecretKey != "" &&
+		s.cfg.SMS.SdkAppID != "" &&
+		s.cfg.SMS.SignName != "" &&
+		s.cfg.SMS.TemplateID != ""
+}
+
 func (s *Service) GetPublicAuthConfig(ctx context.Context) *PublicAuthConfigDTO {
 	kv := s.readEffectiveSysConfigMap(ctx, "")
 	multi := s.cfg.DeploymentMode == config.ModeSaaS
-	smsOn := strings.EqualFold(kv["auth.sms_login_enabled"], "true") && s.cfg.SMS.Configured()
+	smsOn := strings.EqualFold(kv["auth.sms_login_enabled"], "true") && s.smsEnvReady()
 	wechatToggle := strings.EqualFold(kv["auth.wechat_login_enabled"], "true")
 	wechatWebOn := wechatToggle && s.cfg.WeChatWeb.Configured()
 	wechatAppOn := wechatToggle && s.cfg.WeChatApp.Configured()
@@ -164,7 +179,7 @@ func (s *Service) GetAdminAuthSettings(ctx context.Context, tenantID string) *Ad
 		RegisterEnabled:      strings.EqualFold(kv["auth.register_enabled"], "true"),
 		AllowCreateTenant:    (s.cfg.DeploymentMode == config.ModeSaaS) && strings.EqualFold(kv["auth.register_allow_create_tenant"], "true"),
 		SMSLoginEnabled:      strings.EqualFold(kv["auth.sms_login_enabled"], "true"),
-		SMSEnvConfigured:     s.cfg.SMS.Configured(),
+		SMSEnvConfigured:     s.smsEnvReady(),
 		WeChatEnabled:        strings.EqualFold(kv["auth.wechat_login_enabled"], "true"),
 		WeChatConfigured:     s.cfg.WeChatWeb.Configured(),
 		WeChatAppIDMasked:    maskAppID(s.cfg.WeChatWeb.AppID),
@@ -288,7 +303,7 @@ func (s *Service) RegisterUser(ctx context.Context, req RegisterRequest) (*Login
 				INSERT INTO sys_roles (id, tenant_id, code, name, data_scope, level_rank, is_builtin, status)
 				VALUES
 					(?, ?, 'tenant_admin', '企业管理员', 'all', 2, TRUE, 'enabled'),
-					(?, ?, 'project_manager', '物业项目经理', 'org_and_sub', 5, TRUE, 'enabled')
+					(?, ?, 'project_manager', '求职者', 'self', 5, TRUE, 'enabled')
 			`, targetRoleID, targetTenantID, pmRoleID, targetTenantID).Error; err != nil {
 				return err
 			}
@@ -302,7 +317,7 @@ func (s *Service) RegisterUser(ctx context.Context, req RegisterRequest) (*Login
 			}
 			_ = tx.Exec(`
 				INSERT INTO mcp_servers (id, tenant_id, code, name, endpoint_url, transport, auth_ciphertext, source_type, target_system_url, user_auth_mode, auth_scopes_json, has_mcp, has_event_stream, event_action_mode, event_window_sec, tools_count, avg_latency_ms, is_builtin, enabled)
-				VALUES (?, ?, 'builtin-propcalc', '物业招投标与保本费精算引擎', 'builtin://internal/module/propcalc', 'Cloud Built-in', NULL, 'builtin', 'builtin://propcalc', 'none', '[]', TRUE, FALSE, 'notify_only', 60, 6, 18, TRUE, TRUE)
+				VALUES (?, ?, 'builtin-career', '求职助手工具', 'builtin://internal/module/career', 'Cloud Built-in', NULL, 'builtin', 'builtin://career', 'none', '[]', TRUE, FALSE, 'notify_only', 60, 4, 18, TRUE, TRUE)
 				ON CONFLICT (tenant_id, code) DO NOTHING
 			`, uuid.NewString(), targetTenantID).Error
 		} else {
@@ -318,7 +333,7 @@ func (s *Service) RegisterUser(ctx context.Context, req RegisterRequest) (*Login
 				return errs.New(http.StatusInternalServerError, 50010, "err.internal", "默认企业空间未初始化", nil)
 			}
 			_ = tx.Raw(`SELECT id::text FROM org_units WHERE tenant_id = ? ORDER BY sort_order ASC, created_at ASC LIMIT 1`, targetTenantID).Scan(&targetOrgID).Error
-			_ = tx.Raw(`SELECT id::text FROM sys_roles WHERE tenant_id = ? AND code = 'student' LIMIT 1`, targetTenantID).Scan(&targetRoleID).Error
+			_ = tx.Raw(`SELECT id::text FROM sys_roles WHERE tenant_id = ? AND code = 'project_manager' LIMIT 1`, targetTenantID).Scan(&targetRoleID).Error
 		}
 
 		if err := tx.Exec(`
@@ -559,4 +574,109 @@ func (s *Service) issueSessionForUserID(ctx context.Context, userID, channel str
 	boot.AccessToken = token
 	boot.ExpiresIn = int(SessionTTL.Seconds())
 	return boot, nil
+}
+
+// SendLoginSMSCode enforces 60s anti-spam cooldown, verifies registered active phone,
+// generates a 6-digit crypto-random OTP in Redis (`5m`), and dispatches via Tencent Cloud SMS.
+func (s *Service) SendLoginSMSCode(ctx context.Context, rawPhone string) (int, error) {
+	phone := strings.TrimSpace(rawPhone)
+	if !phonePattern.MatchString(phone) {
+		return 0, errs.New(http.StatusBadRequest, 40001, "err.param", "请输入有效的 11 位手机号码", nil)
+	}
+	pub := s.GetPublicAuthConfig(ctx)
+	if !pub.SMSLoginEnabled || s.sms == nil || !s.sms.Enabled() {
+		return 0, errs.New(http.StatusBadRequest, 40010, "err.auth.sms_disabled", "短信验证码登录未开放", nil)
+	}
+	if cooling, _ := s.sessions.ExistsEphemeral(ctx, sms.SendRedisKey(phone)); cooling {
+		return 0, errs.New(http.StatusTooManyRequests, 42901, "err.auth.sms_cooldown", "验证码发送过于频繁，请 60 秒后重试", nil)
+	}
+
+	if s.store != nil && s.store.DB != nil {
+		type uMeta struct {
+			ID           string `gorm:"column:id"`
+			UserStatus   string `gorm:"column:user_status"`
+			TenantCode   string `gorm:"column:tenant_code"`
+			TenantStatus string `gorm:"column:tenant_status"`
+		}
+		var um uMeta
+		_ = s.store.DB.WithContext(ctx).Raw(`
+			SELECT u.id::text AS id, u.status AS user_status, t.code AS tenant_code, t.status AS tenant_status
+			FROM users u JOIN tenants t ON t.id = u.tenant_id
+			WHERE u.phone = ? LIMIT 1
+		`, phone).Scan(&um).Error
+		if um.ID == "" {
+			return 0, errs.New(http.StatusNotFound, 40410, "err.auth.user_not_found", "该手机号尚未开通企业账号", nil)
+		}
+		if um.UserStatus != "active" || um.TenantStatus != "active" {
+			return 0, errs.New(http.StatusForbidden, 40310, "err.auth.account_disabled", "账号或所属企业已停用", nil)
+		}
+		if s.cfg.DeploymentMode == config.ModeStandalone && um.TenantCode != s.cfg.DefaultTenantCode {
+			return 0, errs.ErrTenantMismatch
+		}
+	}
+
+	code, err := sms.GenerateSecureCode()
+	if err != nil {
+		return 0, errs.New(http.StatusInternalServerError, 50010, "err.internal", "验证码生成失败", nil)
+	}
+	if err := s.sms.SendCode(phone, code, int(sms.CodeTTL.Minutes())); err != nil {
+		return 0, errs.New(http.StatusBadGateway, 50212, "err.auth.sms_upstream", "短信网关发送失败："+err.Error(), nil)
+	}
+
+	_ = s.sessions.SetEphemeral(ctx, sms.CodeRedisKey(phone), code, sms.CodeTTL)
+	_ = s.sessions.SetEphemeral(ctx, sms.SendRedisKey(phone), "1", sms.SendCooldown)
+	_ = s.sessions.DelEphemeral(ctx, sms.AttemptRedisKey(phone))
+	return int(sms.SendCooldown.Seconds()), nil
+}
+
+// LoginBySMS verifies a 6-digit single-use OTP with max-5 brute-force lockout and issues a real session.
+func (s *Service) LoginBySMS(ctx context.Context, rawPhone, rawCode, channel string) (*LoginResult, error) {
+	if s.store == nil || s.store.DB == nil {
+		return nil, errs.New(http.StatusServiceUnavailable, 50300, "err.internal", "database not ready", nil)
+	}
+	phone := strings.TrimSpace(rawPhone)
+	code := strings.TrimSpace(rawCode)
+	if !phonePattern.MatchString(phone) || len(code) != sms.CodeDigits {
+		return nil, errs.New(http.StatusBadRequest, 40001, "err.param", "请输入正确的手机号与 6 位短信验证码", nil)
+	}
+	pub := s.GetPublicAuthConfig(ctx)
+	if !pub.SMSLoginEnabled || s.sms == nil || !s.sms.Enabled() {
+		return nil, errs.New(http.StatusBadRequest, 40010, "err.auth.sms_disabled", "短信验证码登录未开放", nil)
+	}
+
+	attempts, _ := s.sessions.IncrEphemeral(ctx, sms.AttemptRedisKey(phone), sms.CodeTTL)
+	if attempts > sms.MaxVerifyAttempt {
+		_ = s.sessions.DelEphemeral(ctx, sms.CodeRedisKey(phone))
+		return nil, errs.New(http.StatusTooManyRequests, 42902, "err.auth.sms_locked", "验证码错误次数过多，请重新获取", nil)
+	}
+
+	expected, err := s.sessions.GetEphemeral(ctx, sms.CodeRedisKey(phone))
+	if err != nil || expected == "" || subtle.ConstantTimeCompare([]byte(expected), []byte(code)) != 1 {
+		return nil, errs.New(http.StatusUnauthorized, 40102, "err.auth.sms_invalid_code", "短信验证码错误或已过期", nil)
+	}
+	_ = s.sessions.DelEphemeral(ctx, sms.CodeRedisKey(phone), sms.AttemptRedisKey(phone))
+
+	type uMeta struct {
+		ID           string `gorm:"column:id"`
+		UserStatus   string `gorm:"column:user_status"`
+		TenantCode   string `gorm:"column:tenant_code"`
+		TenantStatus string `gorm:"column:tenant_status"`
+	}
+	var um uMeta
+	_ = s.store.DB.WithContext(ctx).Raw(`
+		SELECT u.id::text AS id, u.status AS user_status, t.code AS tenant_code, t.status AS tenant_status
+		FROM users u JOIN tenants t ON t.id = u.tenant_id
+		WHERE u.phone = ? LIMIT 1
+	`, phone).Scan(&um).Error
+	if um.ID == "" {
+		return nil, errs.New(http.StatusNotFound, 40410, "err.auth.user_not_found", "该手机号尚未开通企业账号", nil)
+	}
+	if um.UserStatus != "active" || um.TenantStatus != "active" {
+		return nil, errs.New(http.StatusForbidden, 40310, "err.auth.account_disabled", "账号或所属企业已停用", nil)
+	}
+	if s.cfg.DeploymentMode == config.ModeStandalone && um.TenantCode != s.cfg.DefaultTenantCode {
+		return nil, errs.ErrTenantMismatch
+	}
+
+	return s.issueSessionForUserID(ctx, um.ID, channel)
 }

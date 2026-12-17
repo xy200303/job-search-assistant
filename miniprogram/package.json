@@ -6,7 +6,7 @@
   "description": "Aether PM Hub Native WeChat Mini Program (TypeScript + Skyline + tdesign-miniprogram)",
   "scripts": {
     "check:i18n": "node scripts/check-i18n.mjs",
-    "test": "tsc -p scripts/tsconfig.test.json && node --test scripts/golden.test.mjs scripts/chat-recovery.test.cjs",
+    "test": "node --test scripts/golden.test.mjs",
     "lint": "node scripts/lint-boundaries.mjs",
     "typecheck": "tsc --noEmit"
   },

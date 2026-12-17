@@ -3,9 +3,9 @@ import { getMpAuth, getMpTheme, logoutMp, setMpTheme } from '../../stores/auth';
 
 Page({
   data: {
-    userName: '张建国',
-    tenantName: '武汉城投物业集团',
-    balance: '¥12,845.00',
+    userName: '',
+    tenantName: '',
+    balance: '—',
     balanceLabel: t('settings.balanceLabel'),
     appearanceLabel: t('settings.appearanceLabel'),
     languageLabel: t('settings.languageLabel'),
@@ -18,9 +18,9 @@ Page({
     wx.setNavigationBarTitle({ title: t('settings.title') });
     const auth = getMpAuth();
     this.setData({
-      userName: auth?.userName ?? '张建国',
-      tenantName: auth?.tenantName ?? '武汉城投物业集团',
-      balance: auth?.walletBalance ?? '¥12,845.00',
+      userName: auth?.userName ?? '',
+      tenantName: auth?.tenantName ?? '',
+      balance: auth?.walletBalance ?? '—',
       isDark: getMpTheme() === 'dark',
       locale: getMpLocale(),
     });

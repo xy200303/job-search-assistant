@@ -207,24 +207,28 @@ func (h *Handler) ListUsers(c *gin.Context) {
 	_ = h.svc.store.DB.WithContext(c.Request.Context()).Raw(`SELECT COUNT(1) FROM users u `+whereSQL, args...).Scan(&total).Error
 
 	type uRow struct {
-		ID        string    `json:"id" gorm:"column:id"`
-		Phone     string    `json:"phone" gorm:"column:phone"`
-		Name      string    `json:"name" gorm:"column:name"`
-		OrgName   string    `json:"org_name" gorm:"column:org_name"`
-		Status    string    `json:"status" gorm:"column:status"`
-		CreatedAt time.Time `json:"created_at" gorm:"column:created_at"`
+		ID           string    `json:"id" gorm:"column:id"`
+		Phone        string    `json:"phone" gorm:"column:phone"`
+		Name         string    `json:"name" gorm:"column:name"`
+		PrimaryOrgID string    `json:"primary_org_id" gorm:"column:primary_org_id"`
+		OrgName      string    `json:"org_name" gorm:"column:org_name"`
+		Status       string    `json:"status" gorm:"column:status"`
+		CreatedAt    time.Time `json:"created_at" gorm:"column:created_at"`
 	}
 	listArgs := append(append([]any{}, args...), q.PageSize, q.Offset())
 	var rows []uRow
 	_ = h.svc.store.DB.WithContext(c.Request.Context()).Raw(`
-		SELECT u.id::text AS id, u.phone, u.name, COALESCE(o.name, '-') AS org_name, u.status, u.created_at
+		SELECT u.id::text AS id, u.phone, u.name,
+		       COALESCE(u.primary_org_id::text, '') AS primary_org_id,
+		       COALESCE(o.name, '-') AS org_name, u.status, u.created_at
 		FROM users u
 		LEFT JOIN org_units o ON o.id = u.primary_org_id
 		`+whereSQL+` ORDER BY u.created_at DESC LIMIT ? OFFSET ?
 	`, listArgs...).Scan(&rows).Error
 
-	// Batch IN query for role names (strictly avoiding N+1 queries)
+	// Batch IN query for role names & role IDs (strictly avoiding N+1 queries)
 	roleMap := make(map[string][]string)
+	roleIDMap := make(map[string][]string)
 	if len(rows) > 0 {
 		ids := make([]string, 0, len(rows))
 		for _, r := range rows {
@@ -232,27 +236,31 @@ func (h *Handler) ListUsers(c *gin.Context) {
 		}
 		type urPair struct {
 			UserID   string `gorm:"column:user_id"`
+			RoleID   string `gorm:"column:role_id"`
 			RoleName string `gorm:"column:role_name"`
 		}
 		var pairs []urPair
 		_ = h.svc.store.DB.WithContext(c.Request.Context()).Raw(`
-			SELECT ur.user_id::text AS user_id, r.name AS role_name
+			SELECT ur.user_id::text AS user_id, ur.role_id::text AS role_id, r.name AS role_name
 			FROM user_roles ur JOIN sys_roles r ON r.id = ur.role_id
 			WHERE ur.user_id IN ?
 		`, ids).Scan(&pairs).Error
 		for _, p := range pairs {
 			roleMap[p.UserID] = append(roleMap[p.UserID], p.RoleName)
+			roleIDMap[p.UserID] = append(roleIDMap[p.UserID], p.RoleID)
 		}
 	}
 
 	type userDTO struct {
-		ID        string   `json:"id"`
-		Phone     string   `json:"phone"`
-		Name      string   `json:"name"`
-		OrgName   string   `json:"org_name"`
-		Roles     []string `json:"roles"`
-		Status    string   `json:"status"`
-		CreatedAt string   `json:"created_at"`
+		ID           string   `json:"id"`
+		Phone        string   `json:"phone"`
+		Name         string   `json:"name"`
+		PrimaryOrgID string   `json:"primary_org_id"`
+		OrgName      string   `json:"org_name"`
+		RoleIDs      []string `json:"role_ids"`
+		Roles        []string `json:"roles"`
+		Status       string   `json:"status"`
+		CreatedAt    string   `json:"created_at"`
 	}
 	out := make([]userDTO, 0, len(rows))
 	for _, r := range rows {
@@ -260,14 +268,20 @@ func (h *Handler) ListUsers(c *gin.Context) {
 		if rNames == nil {
 			rNames = []string{}
 		}
+		rIDs := roleIDMap[r.ID]
+		if rIDs == nil {
+			rIDs = []string{}
+		}
 		out = append(out, userDTO{
-			ID:        r.ID,
-			Phone:     r.Phone,
-			Name:      r.Name,
-			OrgName:   r.OrgName,
-			Roles:     rNames,
-			Status:    r.Status,
-			CreatedAt: r.CreatedAt.Format("2006-01-02 15:04"),
+			ID:           r.ID,
+			Phone:        r.Phone,
+			Name:         r.Name,
+			PrimaryOrgID: r.PrimaryOrgID,
+			OrgName:      r.OrgName,
+			RoleIDs:      rIDs,
+			Roles:        rNames,
+			Status:       r.Status,
+			CreatedAt:    r.CreatedAt.Format("2006-01-02 15:04"),
 		})
 	}
 	response.OK(c, response.PageOf(q, out, total))
@@ -710,4 +724,38 @@ func (h *Handler) UpdateAuthSettings(c *gin.Context) {
 		return
 	}
 	response.OK(c, h.svc.GetAdminAuthSettings(c.Request.Context(), tid))
+}
+
+func (h *Handler) SendSMSCode(c *gin.Context) {
+	var req struct {
+		Phone string `json:"phone" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Fail(c, errs.New(http.StatusBadRequest, 40001, "err.param", "请输入手机号码", nil))
+		return
+	}
+	cooldown, err := h.svc.SendLoginSMSCode(c.Request.Context(), req.Phone)
+	if err != nil {
+		response.Fail(c, err)
+		return
+	}
+	response.OK(c, gin.H{"cooldown_seconds": cooldown})
+}
+
+func (h *Handler) LoginBySMS(c *gin.Context) {
+	var req struct {
+		Phone   string `json:"phone" binding:"required"`
+		Code    string `json:"code" binding:"required"`
+		Channel string `json:"channel"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Fail(c, errs.New(http.StatusBadRequest, 40001, "err.param", "请输入手机号与短信验证码", nil))
+		return
+	}
+	res, err := h.svc.LoginBySMS(c.Request.Context(), req.Phone, req.Code, req.Channel)
+	if err != nil {
+		response.Fail(c, err)
+		return
+	}
+	response.OK(c, res)
 }

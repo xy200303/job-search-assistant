@@ -13,22 +13,19 @@ import (
 
 	"gitee.com/etvec/aether-pm-hub/backend/internal/middleware"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/agent/engine"
+	careercontract "gitee.com/etvec/aether-pm-hub/backend/internal/module/career/contract"
 	filecontract "gitee.com/etvec/aether-pm-hub/backend/internal/module/file/contract"
 	mcpcontract "gitee.com/etvec/aether-pm-hub/backend/internal/module/mcphub/contract"
-	propcalccontract "gitee.com/etvec/aether-pm-hub/backend/internal/module/propcalc/contract"
 	bridgecontract "gitee.com/etvec/aether-pm-hub/backend/internal/module/toolbridge/contract"
 	toolcontract "gitee.com/etvec/aether-pm-hub/backend/internal/module/toolhub/contract"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/database"
-	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/errs"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/sandbox"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/sse"
 	"github.com/google/uuid"
-	"github.com/shopspring/decimal"
 )
 
 // Invocation carries the trusted execution context for a single tool call.
 type Invocation struct {
-	Career         bool
 	TraceID        string
 	TenantID       string
 	UserID         string
@@ -46,10 +43,10 @@ type Invocation struct {
 }
 
 // Runtime is the SINGLE unified entry point for all tool discovery, RBAC checks,
-// human-in-the-loop write approvals, execution (Runbox / PropCalc / Remote MCP / Desktop WS), and audit logging.
+// human-in-the-loop write approvals, execution (Runbox / Career / Remote MCP / Desktop WS), and audit logging.
 type Runtime struct {
 	store      *database.Store
-	propCalc   propcalccontract.Service
+	career     careercontract.Service
 	mcpHub     mcpcontract.Service
 	bridge     bridgecontract.Service
 	tickets    *bridgecontract.TicketGuard
@@ -64,7 +61,7 @@ type Runtime struct {
 
 func NewRuntime(
 	store *database.Store,
-	propCalc propcalccontract.Service,
+	career careercontract.Service,
 	bridge bridgecontract.Service,
 	tickets *bridgecontract.TicketGuard,
 ) *Runtime {
@@ -74,7 +71,7 @@ func NewRuntime(
 	}
 	return &Runtime{
 		store:      store,
-		propCalc:   propCalc,
+		career:     career,
 		bridge:     bridge,
 		tickets:    tickets,
 		confirms:   NewPendingConfirmRegistry(),
@@ -151,6 +148,7 @@ func (r *Runtime) BuildModelTools(baseInv Invocation) []engine.Tool {
 	if r.SandboxEnabled() {
 		entryCodes = append(entryCodes,
 			toolcontract.ToolSandboxExec,
+			toolcontract.ToolResume,
 			toolcontract.ToolSendFile,
 			toolcontract.ToolReadImage,
 		)
@@ -218,14 +216,15 @@ func (r *Runtime) Run(ctx context.Context, inv Invocation) (any, error) {
 		return nil, fmt.Errorf("工具 %q 未注册或当前租户未启用，请先调用 search_tools 查看可用工具", inv.Code)
 	}
 
-	if inv.Career && !careerAllowed(inv.Principal, spec) {
-		return nil, errs.ErrForbidden
-	}
-	if !inv.Career && !hasToolPerm(inv.Principal, spec.Perms) {
+	if !hasToolPerm(inv.Principal, spec.Perms) {
 		return nil, fmt.Errorf("当前账号缺少调用工具 %q 所需的权限", spec.Title)
 	}
 
-	if !spec.ReadOnly && spec.Domain != "sandbox" && inv.PermMode == "readonly" {
+	if err := r.enforceConnectorRolePolicy(ctx, inv, spec); err != nil {
+		return nil, err
+	}
+
+	if !spec.ReadOnly && inv.PermMode == "readonly" {
 		return nil, fmt.Errorf("当前会话处于「只读模式」，已拦截写操作工具 %s（%s）", spec.Title, spec.Code)
 	}
 
@@ -234,18 +233,14 @@ func (r *Runtime) Run(ctx context.Context, inv Invocation) (any, error) {
 	}
 
 	var confirmedTicketID string
-	if inv.Career && inv.PermMode == "readonly" && (!spec.ReadOnly || spec.Code == toolcontract.ToolSendFile || spec.SourceKind == "remote_mcp") {
-		return nil, errs.ErrForbidden
-	}
-	externalReview := inv.Career && spec.SourceKind == "remote_mcp" && (inv.PermMode == "confirm" || spec.Confirm)
-	if externalReview || (!inv.Career && spec.Confirm && r.needsHumanConfirm(inv, spec)) {
+	if spec.Confirm && r.needsHumanConfirm(inv, spec) {
 		tktID, err := r.waitForConfirm(ctx, inv, spec)
 		if err != nil {
 			r.recordToolAudit(ctx, inv, spec, "", nil, err, 0)
 			return nil, err
 		}
 		confirmedTicketID = tktID
-	} else if !inv.Career && spec.Confirm && r.tickets != nil {
+	} else if spec.Confirm && r.tickets != nil {
 		// Auto-approved by session grant or workspace_edit on non-high-risk tool: still mint 1-time ticket for Desktop executor
 		tktID := uuid.NewString()
 		r.tickets.IssueApproved(bridgecontract.ConfirmTicket{
@@ -286,14 +281,7 @@ func (r *Runtime) waitForConfirm(ctx context.Context, inv Invocation, spec toolc
 	defer r.confirms.Discard(ticketID)
 
 	argsBytes, _ := json.Marshal(inv.Args)
-	storedArgs := string(argsBytes)
-	if inv.Career {
-		storedArgs = "{}"
-	}
 	summary := spec.Effect
-	if inv.Career {
-		summary = spec.Code
-	}
 	if summary == "" {
 		summary = fmt.Sprintf("申请执行写操作：%s", spec.Title)
 	}
@@ -306,7 +294,7 @@ func (r *Runtime) waitForConfirm(ctx context.Context, inv Invocation, spec toolc
 		_ = r.store.DB.WithContext(ctx).Exec(`
 			INSERT INTO confirm_tickets (id, tenant_id, session_id, user_id, target_kind, target_name, tool_name, args_json, summary_text, risk_level, status, expires_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, 'pending', ?)
-		`, ticketID, inv.TenantID, inv.SessionID, inv.UserID, spec.SourceKind, spec.Title, spec.Code, storedArgs, summary, risk, time.Now().Add(interactiveTimeout)).Error
+		`, ticketID, inv.TenantID, inv.SessionID, inv.UserID, spec.SourceKind, spec.Title, spec.Code, string(argsBytes), summary, risk, time.Now().Add(interactiveTimeout)).Error
 	}
 
 	inv.OnConfirm(toolcontract.ConfirmPrompt{
@@ -326,9 +314,6 @@ func (r *Runtime) waitForConfirm(ctx context.Context, inv Invocation, spec toolc
 
 	select {
 	case dec := <-ch:
-		if ctx.Err() != nil {
-			return "", ctx.Err()
-		}
 		if !dec.Approved {
 			if strings.TrimSpace(dec.Note) != "" {
 				return "", fmt.Errorf("用户拒绝了该操作，补充说明：%s", strings.TrimSpace(dec.Note))
@@ -437,6 +422,9 @@ func (r *Runtime) searchTools(ctx context.Context, inv Invocation) any {
 		if sp.Code == toolcontract.ToolSearchTools || sp.Code == toolcontract.ToolCallTool {
 			continue
 		}
+		if sp.Code == toolcontract.ToolResume && !sandboxOnline {
+			continue
+		}
 		if sp.Domain == "sandbox" && !sandboxOnline && sp.Code != toolcontract.ToolReadImage {
 			continue
 		}
@@ -454,7 +442,10 @@ func (r *Runtime) searchTools(ctx context.Context, inv Invocation) any {
 	}
 	scored := make([]scoredSpec, 0, len(allSpecs))
 	for _, sp := range allSpecs {
-		if (inv.Career && !careerAllowed(inv.Principal, sp)) || (!inv.Career && !hasToolPerm(inv.Principal, sp.Perms)) {
+		if !hasToolPerm(inv.Principal, sp.Perms) {
+			continue
+		}
+		if r.enforceConnectorRolePolicy(ctx, inv, sp) != nil {
 			continue
 		}
 		if domain != "" && sp.Domain != domain {
@@ -515,7 +506,7 @@ func (r *Runtime) searchTools(ctx context.Context, inv Invocation) any {
 		"tools":            items,
 	}
 	if total == 0 {
-		res["hint"] = "未找到匹配工具；可尝试置空 query 查看全部可用工具，或按 domain (propcalc / connector / dossier / desktop) 筛选"
+		res["hint"] = "未找到匹配工具；可尝试置空 query 查看全部可用工具，或按 domain (career / connector / dossier / desktop) 筛选"
 	}
 	return res
 }
@@ -638,53 +629,27 @@ func (r *Runtime) dispatch(ctx context.Context, inv Invocation, spec toolcontrac
 	case toolcontract.ToolWebFetch:
 		return r.runWebFetch(ctx, inv)
 
-	case toolcontract.ToolPropBidSim:
-		area := decArg(inv.Args, "gross_area_sqm", 100000)
-		fee := decArg(inv.Args, "monthly_fee_per_sqm", 2.5)
-		pct := decArg(inv.Args, "expected_collect_pct", 88)
-		staff := intFromMap(inv.Args, "staff_count", 25)
-		out, err := r.propCalc.SimulateBidProfit(ctx, propcalccontract.BidSimulationInput{
-			GrossAreaSqm:       area,
-			MonthlyFeePerSqm:   fee,
-			ExpectedCollectPct: pct,
-			StaffCount:         staff,
-		})
-		if err != nil {
-			return nil, err
+	case toolcontract.ToolResume:
+		return r.generateResume(ctx, inv)
+	case toolcontract.ToolSearchJobs, toolcontract.ToolMatch, toolcontract.ToolRelated:
+		if r.career == nil {
+			return nil, fmt.Errorf("未配置已发布的岗位数据")
 		}
-		return map[string]any{
-			"gross_area_sqm":       area.StringFixed(2),
-			"monthly_fee_per_sqm":  fee.StringFixed(2),
-			"expected_collect_pct": pct.StringFixed(1) + "%",
-			"staff_count":          staff,
-			"annual_revenue_yuan":  out.AnnualRevenueYuan.StringFixed(2),
-			"net_margin_pct":       out.NetMarginPct.StringFixed(2) + "%",
-		}, nil
-
-	case toolcontract.ToolPropArrears:
-		area := decArg(inv.Args, "gross_area_sqm", 100000)
-		fee := decArg(inv.Args, "monthly_fee_per_sqm", 2.5)
-		staff := intFromMap(inv.Args, "staff_count", 25)
-		rates := []int64{75, 80, 85, 88, 92, 95}
-		bands := make([]map[string]any, 0, len(rates))
-		for _, rt := range rates {
-			sim, err := r.propCalc.SimulateBidProfit(ctx, propcalccontract.BidSimulationInput{
-				GrossAreaSqm:       area,
-				MonthlyFeePerSqm:   fee,
-				ExpectedCollectPct: decimal.NewFromInt(rt),
-				StaffCount:         staff,
-			})
+		id, _ := inv.Args["occupation_id"].(string)
+		switch inv.Code {
+		case toolcontract.ToolSearchJobs:
+			query, _ := inv.Args["query"].(string)
+			city, _ := inv.Args["city"].(string)
+			return r.career.Search(query, city, id, intFromMap(inv.Args, "offset", 0))
+		case toolcontract.ToolMatch:
+			skills, err := stringList(inv.Args["skills"])
 			if err != nil {
-				continue
+				return nil, err
 			}
-			bands = append(bands, map[string]any{
-				"collect_rate_pct":    fmt.Sprintf("%d%%", rt),
-				"annual_revenue_yuan": sim.AnnualRevenueYuan.StringFixed(2),
-				"net_margin_pct":      sim.NetMarginPct.StringFixed(2) + "%",
-			})
+			return r.career.Match(skills)
+		default:
+			return r.career.Related(id)
 		}
-		return map[string]any{"sensitivity_bands": bands}, nil
-
 	case toolcontract.ToolConnectorList:
 		if r.store == nil || r.store.DB == nil {
 			return map[string]any{"connectors": []any{}}, nil
@@ -716,13 +681,13 @@ func (r *Runtime) dispatch(ctx context.Context, inv Invocation, spec toolcontrac
 			CreatedAt  string  `json:"created_at" gorm:"column:created_at"`
 		}
 		var files []dItem
-		q := `SELECT id::text AS id, file_id::text AS file_id, source_kind, file_name, file_ext, size_bytes, to_char(created_at, 'YYYY-MM-DD HH24:MI') AS created_at FROM dossier_files WHERE tenant_id = ?`
+		q := `SELECT id::text AS id, file_id::text AS file_id, source_kind, file_name, file_ext, size_bytes, to_char(created_at, 'YYYY-MM-DD HH24:MI') AS created_at FROM dossier_files WHERE tenant_id = ? AND user_id = ?`
 		cleanKw := strings.TrimSpace(kw)
 		if cleanKw != "" {
 			escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(cleanKw)
-			_ = r.store.DB.WithContext(ctx).Raw(q+` AND file_name ILIKE ? ESCAPE '\' ORDER BY created_at DESC LIMIT 20`, inv.TenantID, "%"+escaped+"%").Scan(&files).Error
+			_ = r.store.DB.WithContext(ctx).Raw(q+` AND file_name ILIKE ? ESCAPE '\' ORDER BY created_at DESC LIMIT 20`, inv.TenantID, inv.UserID, "%"+escaped+"%").Scan(&files).Error
 		} else {
-			_ = r.store.DB.WithContext(ctx).Raw(q+` ORDER BY created_at DESC LIMIT 20`, inv.TenantID).Scan(&files).Error
+			_ = r.store.DB.WithContext(ctx).Raw(q+` ORDER BY created_at DESC LIMIT 20`, inv.TenantID, inv.UserID).Scan(&files).Error
 		}
 		if files == nil {
 			files = []dItem{}
@@ -782,14 +747,14 @@ func (r *Runtime) runDossierRead(ctx context.Context, inv Invocation) (any, erro
 	_ = r.store.DB.WithContext(ctx).Raw(`
 		SELECT COALESCE(file_id::text, id::text)
 		FROM dossier_files
-		WHERE tenant_id = ? AND (id::text = ? OR file_id::text = ?)
+		WHERE tenant_id = ? AND user_id = ? AND (id::text = ? OR file_id::text = ?)
 		LIMIT 1
-	`, inv.TenantID, targetID, targetID).Scan(&resolvedFileID).Error
+	`, inv.TenantID, inv.UserID, targetID, targetID).Scan(&resolvedFileID).Error
 	if resolvedFileID == "" {
 		return nil, fmt.Errorf("未找到对应的本企业归档卷宗 (%s)", targetID)
 	}
 
-	meta, data, err := r.files.ReadFile(ctx, inv.TenantID, resolvedFileID)
+	meta, data, err := r.files.ReadFile(ctx, inv.TenantID, inv.UserID, resolvedFileID)
 	if err != nil {
 		return nil, err
 	}
@@ -914,19 +879,10 @@ func (r *Runtime) recordToolAudit(
 	if r.store == nil || r.store.DB == nil || inv.TenantID == "" {
 		return
 	}
-	argsRaw, _ := json.Marshal(inv.Args)
-	resSummary := ""
+
+	// Commands, file contents and structured tool arguments can all contain a resume.
+	resSummary := spec.Code
 	ok := execErr == nil
-	if execErr != nil {
-		resSummary = truncateStr(execErr.Error(), 500)
-	} else {
-		resBytes, _ := json.Marshal(result)
-		resSummary = truncateStr(string(resBytes), 500)
-	}
-	if inv.Career {
-		argsRaw = nil
-		resSummary = ""
-	}
 	_ = r.store.DB.WithContext(context.WithoutCancel(ctx)).Exec(`
 		INSERT INTO tool_audit_logs (
 			id, tenant_id, user_id, session_id, target_kind, target_name, tool_name,
@@ -945,7 +901,7 @@ func (r *Runtime) recordToolAudit(
 		spec.Code,
 		!spec.ReadOnly,
 		ticketID,
-		truncateStr(string(argsRaw), 500),
+		"{}",
 		resSummary,
 		int(elapsed.Milliseconds()),
 		ok,
@@ -970,18 +926,76 @@ func hasToolPerm(p *middleware.Principal, perms []string) bool {
 	return false
 }
 
-func decArg(m map[string]any, key string, fallback float64) decimal.Decimal {
-	if v, ok := m[key]; ok {
-		switch val := v.(type) {
-		case float64:
-			return decimal.NewFromFloat(val)
-		case string:
-			if d, err := decimal.NewFromString(strings.TrimSpace(val)); err == nil {
-				return d
+func connectorServerCodeForSpec(spec toolcontract.ToolSpec) string {
+	if spec.Domain == "career" {
+		return "builtin-career"
+	}
+	if rest, ok := strings.CutPrefix(spec.Code, "mcp__"); ok {
+		if idx := strings.Index(rest, "__"); idx > 0 {
+			return rest[:idx]
+		}
+	}
+	if strings.HasPrefix(spec.Code, "mcp_") && strings.HasSuffix(spec.Code, "_query") {
+		return strings.TrimSuffix(strings.TrimPrefix(spec.Code, "mcp_"), "_query")
+	}
+	return ""
+}
+
+// enforceConnectorRolePolicy enforces per-role AI connector access modes (`allow | read_only | deny`)
+// configured in `role_ai_policies`, taking the multi-role union across `Principal.RoleIDs`.
+func (r *Runtime) enforceConnectorRolePolicy(ctx context.Context, inv Invocation, spec toolcontract.ToolSpec) error {
+	if spec.Domain == "career" && r.store != nil && r.store.DB != nil {
+		var enabled bool
+		if err := r.store.DB.WithContext(ctx).Raw("SELECT enabled FROM mcp_servers WHERE tenant_id = ? AND code = ? AND is_builtin", inv.TenantID, connectorServerCodeForSpec(spec)).Scan(&enabled).Error; err != nil || !enabled {
+			return fmt.Errorf("求职工具未启用")
+		}
+	}
+	if r.store == nil || r.store.DB == nil || inv.Principal == nil || inv.Principal.IsSuperAdmin {
+		return nil
+	}
+	if len(inv.Principal.RoleIDs) == 0 || inv.TenantID == "" {
+		return nil
+	}
+	serverKey := connectorServerCodeForSpec(spec)
+	if serverKey == "" {
+		return nil
+	}
+	normKey := strings.ReplaceAll(serverKey, "-", "_")
+
+	var modes []string
+	if err := r.store.DB.WithContext(ctx).Raw(`
+		SELECT rap.access_mode
+		FROM role_ai_policies rap
+		JOIN mcp_servers m ON m.id = rap.resource_id
+		WHERE rap.tenant_id = ? AND rap.resource_type = 'mcp'
+		  AND rap.role_id IN ?
+		  AND (m.code = ? OR REPLACE(m.code, '-', '_') = ?)
+	`, inv.TenantID, inv.Principal.RoleIDs, serverKey, normKey).Scan(&modes).Error; err != nil {
+		return err
+	}
+
+	if len(modes) == 0 {
+		return nil // no explicit restriction configured -> default allowed within RBAC & confirm ticket guard
+	}
+
+	bestRank := 0 // 0=deny, 1=read_only, 2=allow
+	for _, m := range modes {
+		switch m {
+		case "allow":
+			bestRank = 2
+		case "read_only":
+			if bestRank < 1 {
+				bestRank = 1
 			}
 		}
 	}
-	return decimal.NewFromFloat(fallback)
+	if bestRank == 0 {
+		return fmt.Errorf("当前角色已被企业管理员禁止调用连接器工具 %s", spec.Title)
+	}
+	if bestRank == 1 && !spec.ReadOnly {
+		return fmt.Errorf("当前角色对该连接器仅开放「只读查询」范围，已拦截写工具 %s", spec.Title)
+	}
+	return nil
 }
 
 func intFromMap(m map[string]any, key string, fallback int) int {

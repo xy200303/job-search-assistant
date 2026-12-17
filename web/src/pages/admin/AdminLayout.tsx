@@ -48,7 +48,6 @@ import {
   AgentProvidersModelsPage,
 } from '@/pages/admin/modules/AgentMgmtPages';
 import { BillingLedgerPage, BillingUsagePage } from '@/pages/admin/modules/BillingPages';
-import { CareerOpsPage } from '@/pages/admin/modules/CareerOpsPage';
 import { DashboardPage } from '@/pages/admin/modules/DashboardPage';
 import {
   PlatformTenantsPage,
@@ -82,7 +81,6 @@ const ADMIN_PAGE_REGISTRY: Record<AdminPageKey, ComponentType> = {
   agentConnectors: AgentConnectorsPage,
   billingUsage: BillingUsagePage,
   billingLedger: BillingLedgerPage,
-  careerOps: CareerOpsPage,
   sysOrgs: SysOrgsPage,
   sysPosts: SysPostsPage,
   sysUsers: SysUsersPage,

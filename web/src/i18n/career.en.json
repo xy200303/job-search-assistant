@@ -11,6 +11,7 @@
     "review": "Extracted from {{file}}. Existing entries were kept. Please review before saving."
   },
   "dialogue": {
+    "searching": "Searching jobs · {{query}}", "searchDone": "Searched for “{{query}}” · Results: {{count}}", "publishedJobs": "Published jobs",
     "jobResults": "Job search", "snapshot": "Data version at search time", "noJobs": "No matching job titles. Try a different keyword.",
     "firstFive": "Showing the first 5 results. Try a more specific title.", "unspecified": "Not specified",
     "jobCity": "City", "jobPay": "Pay", "jobEducation": "Minimum education", "jobIndustry": "Industry",

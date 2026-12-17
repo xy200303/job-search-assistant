@@ -75,6 +75,13 @@
     "permLabel": "Default Permission"
   },
   "err": {
+    "career": {
+      "coach_unavailable": "The assistant is unavailable. Please try again later.",
+      "coach_invalid_response": "The reply was invalid. Please send your message again.",
+      "chat_limit": "This conversation is full. Please start a new one.",
+      "chat_consent": "Please allow cloud processing for this conversation first.",
+      "catalog_unavailable": "The job catalog is not ready. Please try again later."
+    },
     "network": "Network error, please retry",
     "internal": "Service busy, please retry",
     "auth": {
@@ -83,6 +90,7 @@
   },
   "career": {
     "dialogue": {
+      "searching": "Searching jobs", "searchDone": "Searched jobs", "resultCount": "Results:",
       "jobResults": "Job search", "snapshot": "Data version at search time", "noJobs": "No matching job titles. Try a different keyword.",
       "firstFive": "Showing the first 5 results. Try a more specific title.", "unspecified": "Not specified",
       "jobCity": "City", "jobPay": "Pay", "jobEducation": "Minimum education", "jobIndustry": "Industry",

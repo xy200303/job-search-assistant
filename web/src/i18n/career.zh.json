@@ -11,6 +11,7 @@
     "review": "已从「{{file}}」提取信息，保留了已有内容。请核对后确认保存。"
   },
   "dialogue": {
+    "searching": "正在检索岗位 · {{query}}", "searchDone": "已检索「{{query}}」 · {{count}} 条结果", "publishedJobs": "已发布岗位库",
     "jobResults": "岗位检索", "snapshot": "查询时的数据版本", "noJobs": "未找到标题匹配的岗位，请换个关键词。",
     "firstFive": "只展示前 5 条，可换用更具体的岗位名称。", "unspecified": "未注明",
     "jobCity": "城市", "jobPay": "薪资", "jobEducation": "最低学历", "jobIndustry": "行业",

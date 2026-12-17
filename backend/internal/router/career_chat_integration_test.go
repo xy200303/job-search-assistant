@@ -37,14 +37,22 @@ type chatTestModel struct {
 
 func (model *chatTestModel) RunScopedTurn(_ context.Context, input agentcontract.ScopedTurnInput) (*agentcontract.ScopedTurnResult, error) {
 	model.inputs = append(model.inputs, input)
+	raw := `{"answer":"你更关注哪些工作内容？"}`
 	if model.searchQuery != "" && len(model.inputs) == 1 {
 		command, err := json.Marshal(gin.H{"tool": "search_jobs", "query": model.searchQuery})
 		if err != nil {
 			return nil, err
 		}
-		return &agentcontract.ScopedTurnResult{Text: string(command)}, nil
+		raw = string(command)
 	}
-	return &agentcontract.ScopedTurnResult{Text: `{"answer":"你更关注哪些工作内容？"}`}, nil
+	if input.OnTextDelta != nil {
+		for _, char := range raw {
+			if err := input.OnTextDelta(string(char)); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return &agentcontract.ScopedTurnResult{Text: raw}, nil
 }
 
 func TestCareerChatMigratedHTTP(test *testing.T) {
@@ -225,7 +233,55 @@ func TestCareerChatMigratedHTTP(test *testing.T) {
 		}
 		return saved
 	}
-	created := decode(request(web, http.MethodPost, "", first, 200))
+	streamRequest := func(token string, input gin.H) *httptest.ResponseRecorder {
+		body, _ := json.Marshal(input)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/career/chats", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "text/event-stream")
+		req.Header.Set("Authorization", "Bearer "+token)
+		output := httptest.NewRecorder()
+		engine.ServeHTTP(output, req)
+		return output
+	}
+	if denied := streamRequest(web, gin.H{"text": "no consent"}); denied.Code != 400 || denied.Flushed {
+		test.Fatal("stream began before consent check")
+	}
+	stream := streamRequest(web, first)
+	if stream.Code != 200 || !stream.Flushed || stream.Header().Get("X-Accel-Buffering") != "no" {
+		test.Fatal("stream not flushed")
+	}
+	var created thread
+	var sequence, answer string
+	for _, block := range strings.Split(strings.TrimSpace(stream.Body.String()), "\n\n") {
+		var event struct {
+			Type, Text string
+			Chat       json.RawMessage
+		}
+		if err := json.Unmarshal([]byte(strings.TrimPrefix(block, "data: ")), &event); err != nil {
+			test.Fatal(err)
+		}
+		if event.Type == "delta" {
+			if answer == "" {
+				sequence += "delta "
+			}
+			answer += event.Text
+		} else {
+			sequence += event.Type + " "
+		}
+		if event.Type == "done" {
+			created = decode(event.Chat)
+		}
+	}
+	want := "start delta done "
+	if snapshot != nil {
+		want = "start tool_start tool_result delta done "
+	}
+	if sequence != want || answer != "你更关注哪些工作内容？" || len(created.Messages) != 2 || created.Messages[1].Content != answer {
+		test.Fatalf("unexpected streamed reply: %s", sequence)
+	}
+	if denied := streamRequest(other, gin.H{"id": created.ID, "text": "other", "consent": true}); denied.Code != 404 || denied.Flushed {
+		test.Fatal("stream began before ownership check")
+	}
 	if snapshot != nil {
 		if len(created.Messages) != 2 || len(created.Messages[0].Search) != 0 || len(model.inputs) != 2 {
 			test.Fatal("expected a single tool invocation")

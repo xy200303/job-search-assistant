@@ -1,4 +1,5 @@
-import { mpDownloadFile, mpRequest, mpUploadFile } from './client';
+import { MpApiError, mpDownloadFile, mpEventStream, mpRequest, mpUploadFile } from './client';
+import { t } from '../i18n/index';
 
 export interface MpCareerProfile {
   revision: number;
@@ -222,6 +223,7 @@ export interface ChatSummary {
 }
 
 export interface ChatJobSearch {
+  duration_ms?: number;
   version: string;
   query: string;
   has_more: boolean;
@@ -240,6 +242,11 @@ export interface CareerChat extends ChatSummary {
   messages: { role: 'user' | 'assistant'; content: string; job_search?: ChatJobSearch }[];
 }
 
+type ChatUpdate = { type: 'delta'; text: string } | { type: 'tool_start'; query: string }
+  | { type: 'tool_result'; search: ChatJobSearch };
+type ChatEvent = ChatUpdate | { type: 'start' } | { type: 'done'; chat: CareerChat }
+  | { type: 'error'; err_key: string; params?: Record<string, string | number> };
+
 export const mpCareerApi = {
   network(token: string, tenantId: string) {
     return mpRequest<{
@@ -254,9 +261,22 @@ export const mpCareerApi = {
   openChat(token: string, tenant: string, id: string) {
     return mpRequest<CareerChat>(`/api/v1/career/chats/${encodeURIComponent(id)}`, authOpts(token, tenant));
   },
-  sendChat(token: string, tenant: string, input: { id?: string; revision: number; text: string; consent: boolean }) {
-    return mpRequest<CareerChat>('/api/v1/career/chats', {
-      ...authOpts(token, tenant), method: 'POST', data: input,
+  sendChat(token: string, tenant: string, input: { id?: string; revision: number; text: string; consent: boolean },
+    update: (event: ChatUpdate) => void) {
+    return new Promise<CareerChat>((resolve, reject) => {
+      let saved: CareerChat | undefined;
+      mpEventStream<ChatEvent>('/api/v1/career/chats', token, tenant, input, event => {
+        if (event.type === 'error') {
+          const message = t(event.err_key, event.params);
+          throw new MpApiError(event.err_key, message === event.err_key ? t('career.dialogue.error') : message);
+        }
+        if (event.type === 'done') saved = event.chat;
+        else if (event.type !== 'start') update(event);
+      }, () => {
+        if (!saved?.id || (input.id && input.id !== saved.id) || saved.messages[saved.messages.length - 1]?.role !== 'assistant') {
+          reject(new Error(t('err.network')));
+        } else resolve(saved);
+      }, reject);
     });
   },
   renameChat(token: string, tenant: string, id: string, title: string) {

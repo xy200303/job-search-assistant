@@ -45,6 +45,10 @@ type SMSConfig struct {
 	Region     string
 }
 
+func (cfg SMSConfig) Configured() bool {
+	return cfg.Enabled && cfg.SecretID != "" && cfg.SecretKey != "" && cfg.SdkAppID != "" && cfg.SignName != "" && cfg.TemplateID != ""
+}
+
 type RunboxConfig struct {
 	BaseURL string
 	APIKey  string

@@ -30,7 +30,18 @@
 .conversation-notice { margin-top: 8px; text-align: center; font-size: 12px; color: var(--ant-color-text-secondary); }
 .conversation-log { flex: 1; overflow: auto; padding: 8px 12px; }
 .conversation-log article { margin-bottom: 28px; }
-.conversation-log p { margin: 0 0 12px; white-space: pre-wrap; }
+.conversation-log .dsh-process-trigger { color: var(--ant-color-text-secondary); min-height: 36px; max-width: 100%; text-align: start; }
+.conversation-log .dsh-process-trigger:hover { color: var(--ant-color-primary-text); }
+.conversation-log .dsh-user-bubble { margin: 0 0 12px; white-space: pre-wrap; }
+.conversation-log .workspace-markdown { font-size: 16px; line-height: 1.8; overflow-x: auto; }
+.conversation-log .workspace-markdown :is(h1, h2, h3) { margin: 1em 0 .5em; font-size: 1.15em; line-height: 1.5; }
+.conversation-log .workspace-markdown :is(ol, ul) { padding-inline-start: 1.6em; }
+.conversation-log .workspace-markdown :is(p, ul, ol) { margin-block: .55em; }
+.conversation-log .workspace-markdown pre { overflow-x: auto; padding: 14px; border-radius: var(--ant-border-radius-lg); background: var(--ant-color-fill-quaternary); }
+.conversation-log .workspace-markdown pre code { padding: 0; background: none; }
+.conversation-log .workspace-markdown table { font-size: 14px; }
+.conversation-log .workspace-markdown :is(th, td) { min-width: 7em; vertical-align: top; }
+.conversation-log .workspace-markdown + .conversation-jobs { margin-top: 14px; }
 .conversation-result { padding: 7px 0; border-bottom: 1px solid var(--ant-color-border); }
 .conversation [role='alert'] { color: var(--ant-color-error-text); margin: 0 0 8px; }
 .conversation-actions, .conversation-mode { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }

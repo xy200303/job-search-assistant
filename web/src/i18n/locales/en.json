@@ -128,7 +128,12 @@
     "smsCodeLabel": "SMS Code",
     "smsCodePlaceholder": "Enter 6-digit code",
     "sendSmsBtn": "Send Code",
-    "smsSentHint": "SMS verification code sent to {{phone}} (valid for 5 min)",
+    "smsSentHint": "If {{phone}} belongs to an active account, a code will arrive shortly. It expires in 5 minutes.",
+    "smsUnavailable": "SMS is unavailable. Try again later or sign in with your password.",
+    "smsInvalid": "The code is incorrect or expired. Check it or request a new one.",
+    "smsDisabled": "SMS sign-in is unavailable. Use your password instead.",
+    "smsLimited": "SMS request limit reached. Please try again later.",
+    "loginFailed": "Sign-in failed. Please try again.",
     "quickDemoLabel": "Quick Sign-in:",
     "submitLogin": "Sign In to Workspace",
     "submitRegister": "Create Account & Enter Workspace",
@@ -977,7 +982,13 @@
     }
   },
   "err": {
-    "career": { "profile": {
+    "career": {
+      "coach_unavailable": "The assistant is unavailable. Please try again later.",
+      "coach_invalid_response": "The reply was invalid. Please send your message again.",
+      "chat_limit": "This conversation is full. Please start a new one.",
+      "chat_consent": "Please allow cloud processing for this conversation first.",
+      "catalog_unavailable": "The job catalog is not ready. Please try again later.",
+      "profile": {
       "conflict": "Your resume was updated elsewhere. Copy your changes before refreshing.",
       "invalid_details": "Complete empty entries or check field lengths.",
       "invalid_photo": "Choose a JPEG or PNG up to 2 MB and 8 megapixels.",

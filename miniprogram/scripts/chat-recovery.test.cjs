@@ -16,8 +16,39 @@ global.wx = {
 load('stores/auth.js').getMpAuth = () => active;
 load('utils/career.js').requireMpAuth = () => active;
 const { mpCareerApi } = load('api/career.js');
+const streamChat = mpCareerApi.sendChat;
 const { MpApiError } = load('api/client.js');
 load('pages/home/index.js');
+
+test('chunked replies preserve Unicode, tool order and conflict errors; EOF is not success', async () => {
+  let pending;
+  let chunk;
+  global.wx.request = options => {
+    pending = options;
+    return { onChunkReceived(fn) { chunk = fn; }, abort() {} };
+  };
+  const events = [];
+  const start = () => streamChat(auth.token, auth.tenantId, { text: '测试', consent: true, revision: 0 }, event => events.push(event));
+  const emit = event => {
+    for (const byte of Buffer.from(`data: ${JSON.stringify(event)}\r\n\r\n`)) chunk({ data: Uint8Array.of(byte).buffer });
+  };
+  const result = start();
+  assert.equal(pending.header['X-Tenant-Id'], auth.tenantId);
+  emit({ type: 'tool_start', query: '开发' });
+  emit({ type: 'tool_result', search: { query: '开发', results: [] } });
+  emit({ type: 'delta', text: '**中文**🚀' });
+  assert.deepEqual(events.map(event => event.type), ['tool_start', 'tool_result', 'delta']);
+  assert.equal(events[2].text, '**中文**🚀');
+  emit({ type: 'done', chat: { id: 'saved', messages: [{ role: 'assistant', content: events[2].text }] } });
+  pending.success({ statusCode: 200 });
+  assert.equal((await result).id, 'saved');
+  const conflict = start();
+  emit({ type: 'error', err_key: 'err.career.chat_conflict' });
+  await assert.rejects(conflict, { errKey: 'err.career.chat_conflict' });
+  const eof = start();
+  pending.success({ statusCode: 200 });
+  await assert.rejects(eof);
+});
 
 function fixture() {
   active = auth;

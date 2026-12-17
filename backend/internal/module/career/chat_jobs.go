@@ -7,10 +7,11 @@ import (
 )
 
 type chatJobSearch struct {
-	Version string    `json:"version"`
-	Query   string    `json:"query"`
-	Results []chatJob `json:"results"`
-	HasMore bool      `json:"has_more"`
+	DurationMS *int64    `json:"duration_ms,omitempty"`
+	Version    string    `json:"version"`
+	Query      string    `json:"query"`
+	Results    []chatJob `json:"results"`
+	HasMore    bool      `json:"has_more"`
 }
 
 type chatJob struct {

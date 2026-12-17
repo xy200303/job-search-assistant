@@ -32,6 +32,7 @@ type chatRecord struct {
 }
 
 type chatInput struct {
+	stream   *chatStream
 	ID       string `json:"id"`
 	Text     string `json:"text"`
 	Revision int    `json:"revision"`
@@ -50,6 +51,10 @@ func (handler *Handler) Chat(request *gin.Context) {
 		return
 	}
 	result, err := handler.svc.chatRequest(request, tenant, user)
+	if request.Writer.Written() {
+		finishChatStream(request, result, err)
+		return
+	}
 	if err != nil {
 		response.Fail(request, err)
 		return
@@ -133,6 +138,12 @@ func (service *Service) chatRequest(request *gin.Context, tenant, user string) (
 		}
 		if len(record.Messages) >= 100 {
 			return nil, badRequest("err.career.chat_limit", "请新建对话")
+		}
+		if request.GetHeader("Accept") == "text/event-stream" {
+			input.stream = &chatStream{request: request}
+			if err := input.stream.send(gin.H{"type": "start"}); err != nil {
+				return nil, err
+			}
 		}
 		answer, err := service.chatTurn(ctx, tenant, user, record.Messages, input)
 		if err != nil {
@@ -226,6 +237,10 @@ func (service *Service) chatTurn(ctx context.Context, tenant, user string, histo
 	turn.Messages = append(turn.Messages, agentcontract.ScopedMessage{Role: "user", Content: question})
 	var search *chatJobSearch
 	for round := 0; round < 2; round++ {
+		if input.stream != nil {
+			decoder := answerDecoder{emit: func(text string) error { return input.stream.send(gin.H{"type": "delta", "text": text}) }}
+			turn.OnTextDelta = decoder.push
+		}
 		result, err := service.coach.RunScopedTurn(ctx, turn)
 		if err != nil {
 			return chatMessage{}, err
@@ -240,11 +255,20 @@ func (service *Service) chatTurn(ctx context.Context, tenant, user string, histo
 		if decision.Tool == "" {
 			return chatMessage{Role: "assistant", Content: decision.Answer, JobSearch: search}, nil
 		}
+		if err := input.stream.send(gin.H{"type": "tool_start", "tool": "search_jobs", "query": decision.Query}); err != nil {
+			return chatMessage{}, err
+		}
+		started := time.Now()
 		current := service.Catalog()
 		if current == nil {
 			return chatMessage{}, catalogUnavailable()
 		}
 		search = searchChatJobs(current.Version(), current.AllJobs(), decision.Query)
+		duration := time.Since(started).Milliseconds()
+		search.DurationMS = &duration
+		if err := input.stream.send(gin.H{"type": "tool_result", "tool": "search_jobs", "search": search}); err != nil {
+			return chatMessage{}, err
+		}
 		data, err := json.Marshal(search)
 		if err != nil {
 			return chatMessage{}, internalError(err)

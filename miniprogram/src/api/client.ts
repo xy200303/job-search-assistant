@@ -151,60 +151,73 @@ export function mpStreamResponses(
   onDone: (meta?: { session_id?: string; wallet_balance?: string }) => void,
   onError: (msg: string) => void,
 ): WechatMiniprogram.RequestTask {
+  let meta: { session_id?: string; wallet_balance?: string } | undefined;
+  return mpEventStream<{ type: string; delta?: string }>('/api/v1/responses', token, '', payload, frame => {
+    if (frame.type === 'response.output_text.delta' && frame.delta) onDelta(frame.delta);
+    if (frame.type === 'response.completed' && frame.delta) meta = JSON.parse(frame.delta);
+  }, () => onDone(meta), error => onError(error.message));
+}
+
+export function mpEventStream<Frame>(path: string, token: string, tenant: string, payload: Record<string, unknown>,
+  onFrame: (event: Frame) => void, onDone: () => void, onError: (error: Error) => void): WechatMiniprogram.RequestTask {
   let carry = '';
+  let received = false;
+  let failed = false;
+  function fail(error: unknown) {
+    if (!failed) onError(error instanceof MpApiError ? error : new Error(t('err.network')));
+    failed = true;
+  }
+  function consume(data: ArrayBuffer | string) {
+    if (failed) return;
+    if (typeof data === 'string') carry += unescape(encodeURIComponent(data));
+    else {
+      const bytes = new Uint8Array(data);
+      for (let index = 0; index < bytes.length; index++) carry += String.fromCharCode(bytes[index]);
+    }
+    const blocks = carry.split(/\r?\n\r?\n/);
+    carry = blocks.pop() ?? '';
+    for (const block of blocks) {
+      const json = block.split(/\r?\n/).filter(line => line.startsWith('data:')).map(line => line.slice(5).trim()).join('\n');
+      if (json && json !== '[DONE]') onFrame(JSON.parse(decodeURIComponent(escape(json))) as Frame);
+    }
+  }
   const task = wx.request({
-    url: `${HUB_BASE_URL}/api/v1/responses`,
+    url: `${HUB_BASE_URL}${path}`,
     method: 'POST',
     enableChunked: true,
+    responseType: 'arraybuffer',
+    dataType: 'text',
     header: {
+      ...(tenant ? { 'X-Tenant-Id': tenant } : {}),
       Accept: 'text/event-stream',
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
       'X-Request-Id': makeReqId(),
     },
     data: payload,
-    success() {
-      onDone();
+    success(res) {
+      if (failed) return;
+      try {
+        if (!received && res.data) consume(res.data as ArrayBuffer | string);
+        if (res.statusCode !== 200 || carry.trim().startsWith('{')) {
+          const body = JSON.parse(decodeURIComponent(escape(carry))) as MpApiEnvelope<unknown>;
+          const key = body.err_key ?? 'err.internal';
+          const message = t(key, body.params);
+          throw new MpApiError(key, message === key ? t('err.internal') : message);
+        }
+        onDone();
+      } catch (error) { fail(error); }
     },
-    fail() {
-      onError(t('err.network'));
-    },
+    fail,
   });
 
   task.onChunkReceived((res) => {
-    const uint8 = new Uint8Array(res.data);
-    let chunkStr = '';
-    for (let i = 0; i < uint8.length; i += 1) {
-      chunkStr += String.fromCharCode(uint8[i]);
-    }
+    received = true;
     try {
-      chunkStr = decodeURIComponent(escape(chunkStr));
-    } catch {
-      // keep raw ascii
-    }
-    carry += chunkStr;
-    let idx = carry.indexOf('\n\n');
-    while (idx !== -1) {
-      const block = carry.slice(0, idx);
-      carry = carry.slice(idx + 2);
-      for (const line of block.split('\n')) {
-        const trimmed = line.trim();
-        if (trimmed.startsWith('data:')) {
-          const rawJson = trimmed.slice(5).trim();
-          try {
-            const frame = JSON.parse(rawJson) as { type: string; delta?: string };
-            if (frame.type === 'response.output_text.delta' && frame.delta) {
-              onDelta(frame.delta);
-            } else if (frame.type === 'response.completed' && frame.delta) {
-              const meta = JSON.parse(frame.delta) as { session_id?: string; wallet_balance?: string };
-              onDone(meta);
-            }
-          } catch {
-            // ignore partial frame
-          }
-        }
-      }
-      idx = carry.indexOf('\n\n');
+      consume(res.data);
+    } catch (error) {
+      fail(error);
+      task.abort();
     }
   });
 

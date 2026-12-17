@@ -75,6 +75,13 @@
     "permLabel": "默认执行权限"
   },
   "err": {
+    "career": {
+      "coach_unavailable": "求职助手暂不可用，请稍后重试。",
+      "coach_invalid_response": "回复格式异常，请重新发送。",
+      "chat_limit": "当前对话已达上限，请新建对话。",
+      "chat_consent": "请先授权云端处理本次对话。",
+      "catalog_unavailable": "岗位库尚未就绪，请稍后重试。"
+    },
     "network": "网络请求异常，请稍后重试",
     "internal": "服务繁忙，请稍后重试",
     "auth": {
@@ -83,6 +90,7 @@
   },
   "career": {
     "dialogue": {
+      "searching": "正在检索岗位", "searchDone": "已检索岗位", "resultCount": "结果数",
       "jobResults": "岗位检索", "snapshot": "查询时的数据版本", "noJobs": "未找到标题匹配的岗位，请换个关键词。",
       "firstFive": "只展示前 5 条，可换用更具体的岗位名称。", "unspecified": "未注明",
       "jobCity": "城市", "jobPay": "薪资", "jobEducation": "最低学历", "jobIndustry": "行业",

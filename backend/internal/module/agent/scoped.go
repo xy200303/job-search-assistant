@@ -111,6 +111,7 @@ func (s *ScopedRunner) RunScopedTurn(
 		Capabilities:    up.Spec.Capabilities,
 		Tools:           nil,
 	}, &engine.TurnCallbacks{
+		OnTextDelta: in.OnTextDelta,
 		OnStepUsage: func(_ int, promptTokens, completionTokens int, _ bool) {
 			settle(promptTokens, completionTokens, false)
 		},

@@ -23,8 +23,8 @@ func registerPublicRoutes(r *gin.Engine, ctr *Container) {
 	r.GET("/api/v1/auth/wechat/qrcode", ctr.IAM.WeChatQRCode)
 	r.POST("/api/v1/auth/wechat/callback", ctr.IAM.WeChatCallback)
 	r.POST("/api/v1/auth/wechat/bind", ctr.IAM.WeChatBind)
-	r.POST("/api/v1/auth/sms/send", ctr.handleSendSMSCode)
-	r.POST("/api/v1/auth/login/sms", ctr.handleLoginBySMS)
+	r.POST("/api/v1/auth/sms/send", ctr.IAM.SendSMSCode(ctr.SMSSender))
+	r.POST("/api/v1/auth/login/sms", ctr.IAM.LoginBySMS)
 
 	// Unified File Access Entry (/api/v1/files/:file_id?exp=...&sig=...; JWT never enters URL)
 	r.GET("/api/v1/files/:file_id", ctr.File.ServeSignedFile)
@@ -75,28 +75,4 @@ func (ctr *Container) handleClientVersion(c *gin.Context) {
 			"latest_version": ctr.Config.ClientMinApp,
 		},
 	})
-}
-
-func (ctr *Container) handleSendSMSCode(c *gin.Context) {
-	if !ctr.SMSSender.Enabled() {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    40010,
-			"err_key": "auth.sms_disabled",
-			"message": "短信验证码登录未开放",
-		})
-		return
-	}
-	response.OK(c, gin.H{"cooldown_seconds": 60})
-}
-
-func (ctr *Container) handleLoginBySMS(c *gin.Context) {
-	if !ctr.SMSSender.Enabled() {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    40010,
-			"err_key": "auth.sms_disabled",
-			"message": "短信验证码登录未开放",
-		})
-		return
-	}
-	response.OK(c, gin.H{"ready": true})
 }

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { careerApi, type CareerChat, type CareerResume } from '@/api/careerApi';
 import { HubApiError } from '@/api/client';
 import { AetherLogo } from '@/components/common/AetherLogo';
+import { AssistantMarkdown, ProcessGroupCollapse } from '@/components/common/ChatResponse';
 import { WorkspacePromptCard } from '@/components/common/WorkspaceUI';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { ResumeFilePicker } from './ResumeFilePicker';
@@ -24,7 +25,27 @@ const panels = {
 type Panel = keyof typeof panels;
 type Intent = 'start' | 'match';
 type Action = Panel | 'match' | 'start' | 'upload';
-type Turn = { source?: CareerResume; user: string; reply: string; jobs?: CareerChat['messages'][number]['job_search']; actions?: Action[]; lines?: string[] };
+type Turn = { source?: CareerResume; user: string; reply: string; searching?: string; jobs?: CareerChat['messages'][number]['job_search']; actions?: Action[]; lines?: string[] };
+
+function SearchProcess({ jobs, searching }: Pick<Turn, 'jobs' | 'searching'>) {
+  const { t, i18n } = useTranslation();
+  const locale = useAuthStore(state => state.locale);
+  const query = jobs?.query ?? searching;
+  if (!query) return null;
+  const translated = (name: string) => ({
+    zh: i18n.t(`career.dialogue.${name}`, { lng: 'zh-CN' }),
+    en: i18n.t(`career.dialogue.${name}`, { lng: 'en-US' }),
+  });
+  const title = translated('jobResults');
+  const snapshot = translated('snapshot');
+  return <ProcessGroupCollapse locale={locale} isStreaming={!jobs}
+    summary={t(jobs ? 'career.dialogue.searchDone' : 'career.dialogue.searching', { query, count: jobs?.results.length })}
+    steps={[{
+      key: 'search_jobs', toolName: 'search_jobs', title, sourceKind: 'cloud_calc', sourceLabel: translated('publishedJobs'),
+      args: JSON.stringify({ query }), status: jobs ? 'ok' : 'running', durationMs: jobs?.duration_ms ?? -1,
+      detail: jobs ? { zh: `${snapshot.zh} · ${jobs.version}`, en: `${snapshot.en} · ${jobs.version}` } : title,
+    }]} />;
+}
 
 function chatTurns(chat: CareerChat): Turn[] {
   return chat.messages.flatMap((item, index) => item.role === 'user'
@@ -40,6 +61,8 @@ export default function CareerOverviewPage() {
 function Conversation({ token, tenant }: { token: string; tenant: string }) {
   const { t } = useTranslation();
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [live, setLive] = useState<Turn>();
+  const follow = useRef(true);
   const [text, setText] = useState('');
   const [pasted, setPasted] = useState(false);
   const [answers, setAnswers] = useState<string[] | null>(null);
@@ -64,8 +87,8 @@ function Conversation({ token, tenant }: { token: string; tenant: string }) {
   const focus = () => requestAnimationFrame(() => field.current?.focus());
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
-    tail.current?.scrollIntoView({ block: 'nearest' });
-  }, [turns, pending, problem, drafting]);
+    if (follow.current) tail.current?.scrollIntoView({ block: 'nearest' });
+  }, [turns, live, pending, problem, drafting]);
 
   function append(turn: Turn, keepInput = false) {
     setTurns((existing) => [...existing, turn]);
@@ -200,6 +223,7 @@ function Conversation({ token, tenant }: { token: string; tenant: string }) {
   }
 
   function showChat(next?: CareerChat) {
+    follow.current = true;
     setRecovery('');
     setChat(next);
     setTurns(next ? chatTurns(next) : []);
@@ -256,17 +280,35 @@ function Conversation({ token, tenant }: { token: string; tenant: string }) {
       }
       return;
     }
-    if (blocked || chatTooLong) return;
+    if (blocked || chatTooLong || request.current) return;
     void withStatus(async () => {
-      const saved = await careerApi.sendChat(token, tenant, {
-        id: chat?.id, revision: chat?.revision ?? 0, text: user, consent: true,
-      });
-      setChat(saved);
-      setRecovery('');
-      const lastReply = saved.messages[saved.messages.length - 1];
-      append({ user, reply: lastReply.content, jobs: lastReply.job_search });
-      navigate(`/?chat=${encodeURIComponent(saved.id)}`, { replace: true });
-      refreshChats();
+      const controller = new AbortController();
+      request.current = controller;
+      follow.current = true;
+      setLive({ user, reply: '' });
+      try {
+        const saved = await careerApi.sendChat(token, tenant, {
+          id: chat?.id, revision: chat?.revision ?? 0, text: user, consent: true,
+        }, controller.signal, event => {
+          if (controller.signal.aborted) return;
+          setLive(turn => {
+            if (!turn) return turn;
+            if (event.type === 'delta') return { ...turn, reply: turn.reply + event.text };
+            if (event.type === 'tool_start') return { ...turn, searching: event.query };
+            return { ...turn, searching: undefined, jobs: event.search };
+          });
+        });
+        if (controller.signal.aborted) return;
+        setChat(saved);
+        setRecovery('');
+        const lastReply = saved.messages[saved.messages.length - 1];
+        append({ user, reply: lastReply.content, jobs: lastReply.job_search });
+        navigate(`/?chat=${encodeURIComponent(saved.id)}`, { replace: true });
+        refreshChats();
+      } finally {
+        request.current = null;
+        setLive(undefined);
+      }
     });
   }
 
@@ -288,10 +330,12 @@ function Conversation({ token, tenant }: { token: string; tenant: string }) {
           <Typography.Title level={1}>{copy('welcome')}</Typography.Title>
         </Flex>
         <Typography.Text type="secondary">{copy('subtitle')}</Typography.Text>
-      </header> : <div className="conversation-log" role="log" aria-live="polite">
-        {turns.map((turn, index) => <article key={index}>
+      </header> : <div className="conversation-log" role="log" aria-live="polite" aria-busy={busy}
+        onScroll={({ currentTarget: log }) => { follow.current = log.scrollHeight - log.scrollTop - log.clientHeight < 72; }}>
+        {(live ? [...turns, live] : turns).map((turn, index) => <article key={`${chat?.id ?? 'new'}-${index}`}>
           <div className="dsh-msg-turn dsh-msg-turn--user"><p className="dsh-user-bubble">{turn.user}</p></div>
-          <p>{turn.reply}</p>
+          {(turn.jobs || turn.searching) && <SearchProcess jobs={turn.jobs} searching={turn.searching} />}
+          {turn.reply && <AssistantMarkdown content={turn.reply} streaming={turn === live} />}
           {turn.jobs && <section className="conversation-jobs" aria-label={copy('jobResults')}>
             <h3>{copy('jobResults')} · {turn.jobs.query}</h3>
             {turn.jobs.results.length === 0 && <p>{copy('noJobs')}</p>}
@@ -315,7 +359,7 @@ function Conversation({ token, tenant }: { token: string; tenant: string }) {
             </Button>)}
           </div>
         </article>)}
-        {pending && <div role="status"><Spin size="small" /> {pending}</div>}
+        {pending && !live?.reply && !live?.searching && <div role="status"><Spin size="small" /> {pending}</div>}
         {problem && <p role="alert">{problem}</p>}
         <div ref={tail} />
       </div>}
@@ -348,7 +392,7 @@ function Conversation({ token, tenant }: { token: string; tenant: string }) {
             <Sender
               className="dsh-sender"
               ref={field}
-              value={text}
+              value={live ? '' : text}
               disabled={busy}
               aria-label={label(editing ? 'pasteHint' : 'input')}
               placeholder={label(editing ? 'pasteHint' : answers ? `ask${answers.length + 1}` : 'input')}

@@ -26,6 +26,21 @@
 | `contracts/` | Web、小程序和后端共用的接口契约 |
 | `data/raw/` | 原始招聘数据，不提交真实文件 |
 | `docs/` | 当前方案、研究稿和原工程参考文档 |
-| `deploy/` | 部署配置，待按新依赖调整 |
+| `deploy/` | 多阶段 Dockerfile 与维护脚本；Compose 入口为根目录 `docker-compose.yml` |
 
 原物业业务方案已移到 `docs/legacy/物业智能体原方案/`，只作工程实现参考，不再代表这个系统的业务范围。
+
+## Docker 部署
+
+在仓库根目录运行。已有环境保留原 `.env.prod`，不要覆盖、重新生成密钥或修改项目名。首次部署从 `.env.example` 复制，文件权限设为 `600`。生产设置 `COMPOSE_PROJECT_NAME=job-search-assistant`、`HUB_IMAGE=job-search-assistant:prod`、`APP_ENV=production`、`APP_BASE_URL=https://job.etvec.cn`。为 `POSTGRES_PASSWORD`、`REDIS_PASSWORD`、`RUNBOX_API_KEY`、`JWT_SECRET`、`FILE_LINK_SECRET`、`CRYPTO_MASTER_KEY` 和 `ADMIN_PASSWORD` 分别生成独立的 32 字节随机十六进制串，并设置管理员手机号。
+
+将处理后的岗位快照放入 `data/processed/<SNAPSHOT_VERSION>/`，确保容器用户 `10001:10001` 可读写 `data/processed`、`data/raw`、`data/storage`。数据和密钥不进入 Git 或镜像。开发全栈部署使用单独的工作目录、`.env.dev`、项目名、镜像标签及端口，避免共用 `data/`。原生开发的 DSN、服务地址和文件路径不用于容器内部。
+
+```sh
+docker compose --env-file .env.prod config --quiet
+docker compose --env-file .env.prod up -d --build --wait
+docker compose --env-file .env.prod ps
+curl -fsS http://127.0.0.1:18086/readyz
+```
+
+1Panel 反代到 `http://127.0.0.1:18086`，开启 WebSocket。仅应用监听宿主机回环地址。更新前备份数据库、`data/` 和密钥，保持工作区干净后执行 `git pull --ff-only`，再运行上述命令。不要使用 `down -v`，它会删除持久卷。

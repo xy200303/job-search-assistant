@@ -50,6 +50,9 @@ app/packages/*/build/
 data/raw/*
 !data/raw/.gitkeep
 data/processed/
+data/storage/
+backups/
+.production/
 data/exports/
 docs/research/*.docx
 miniprogram/project.private.config.json

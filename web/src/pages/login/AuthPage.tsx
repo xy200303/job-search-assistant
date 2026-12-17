@@ -73,6 +73,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   const [wechatScanMode, setWechatScanMode] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [countdown, setCountdown] = useState(0);
+  const [sendingSms, setSendingSms] = useState(false);
 
   // WeChat OAuth QR & Bind state
   const [qrLoading, setQrLoading] = useState(false);
@@ -173,14 +174,19 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   }, [publicConfig.sms_login_enabled, t]);
 
   const handleSendSms = async () => {
+    if (sendingSms || countdown > 0) return;
+    setSendingSms(true);
     try {
       await loginForm.validateFields(['phone']);
       const phone = String(loginForm.getFieldValue('phone') ?? '').trim();
+      const result = await hubApi.sendLoginSms(phone);
       const masked = `${phone.slice(0, 3)}****${phone.slice(7)}`;
-      setCountdown(60);
-      void message.success(t('auth.smsSentHint', { phone: masked }));
-    } catch {
-      // form validation feedback
+      setCountdown(result.cooldown_seconds);
+      void message.info(t('auth.smsSentHint', { phone: masked }));
+    } catch (error) {
+      if (error instanceof Error) void message.error(error.message);
+    } finally {
+      setSendingSms(false);
     }
   };
 
@@ -189,10 +195,14 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     try {
       if (phoneTab === 'password' && vals.password) {
         await loginWithCredentials(vals.phone.trim(), vals.password);
-        void navigate(redirectTarget, { replace: true });
+      } else if (phoneTab === 'sms' && vals.smsCode) {
+        acceptLoginPayload(await hubApi.loginSms(vals.phone.trim(), vals.smsCode));
+      } else {
+        return;
       }
+      void navigate(redirectTarget, { replace: true });
     } catch (err) {
-      void message.error(err instanceof Error ? err.message : '登录失败');
+      void message.error(err instanceof Error ? err.message : t('auth.loginFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -416,10 +426,12 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
               />
             </Form.Item>
           ) : (
-            <Form.Item name="smsCode" label={t('auth.smsCodeLabel')} rules={[{ required: true }]}>
+            <Form.Item label={t('auth.smsCodeLabel')} htmlFor="login-sms-code">
               <Space.Compact style={{ width: '100%' }}>
-                <Input size="large" maxLength={6} placeholder={t('auth.smsCodePlaceholder')} />
-                <Button size="large" disabled={countdown > 0} onClick={() => void handleSendSms()}>
+                <Form.Item name="smsCode" noStyle preserve={false} rules={[{ required: true, pattern: /^\d{6}$/, message: t('auth.smsCodePlaceholder') }]}>
+                  <Input id="login-sms-code" size="large" maxLength={6} inputMode="numeric" autoComplete="one-time-code" placeholder={t('auth.smsCodePlaceholder')} />
+                </Form.Item>
+                <Button size="large" loading={sendingSms} disabled={countdown > 0 || submitting} onClick={() => void handleSendSms()}>
                   {countdown > 0 ? `${countdown}s` : t('auth.sendSmsBtn')}
                 </Button>
               </Space.Compact>

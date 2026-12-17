@@ -128,7 +128,12 @@
     "smsCodeLabel": "短信验证码",
     "smsCodePlaceholder": "请输入 6 位数字验证码",
     "sendSmsBtn": "获取验证码",
-    "smsSentHint": "短信验证码已发送至 {{phone}}（5 分钟内有效）",
+    "smsSentHint": "若 {{phone}} 已注册且可登录，将收到验证码，5 分钟内有效。",
+    "smsUnavailable": "短信服务暂不可用，请稍后重试或使用密码登录。",
+    "smsInvalid": "验证码错误或已过期，请重新输入或获取新验证码。",
+    "smsDisabled": "短信登录尚未开放，请使用密码登录。",
+    "smsLimited": "发送次数已达限制，请稍后重试。",
+    "loginFailed": "登录失败，请重试。",
     "quickDemoLabel": "快捷登录：",
     "submitLogin": "登录进入工作台",
     "submitRegister": "完成注册并进入工作台",
@@ -977,7 +982,13 @@
     }
   },
   "err": {
-    "career": { "profile": {
+    "career": {
+      "coach_unavailable": "求职助手暂不可用，请稍后重试。",
+      "coach_invalid_response": "回复格式异常，请重新发送。",
+      "chat_limit": "当前对话已达上限，请新建对话。",
+      "chat_consent": "请先授权云端处理本次对话。",
+      "catalog_unavailable": "岗位库尚未就绪，请稍后重试。",
+      "profile": {
       "conflict": "其他页面已更新简历。请保留本页修改，刷新后重新编辑。",
       "invalid_details": "请补充空白条目或检查简历字段长度。",
       "invalid_photo": "请使用不超过 2 MB、800 万像素的 JPEG 或 PNG 照片。",

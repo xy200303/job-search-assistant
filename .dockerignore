@@ -1,0 +1,17 @@
+**
+!backend/go.mod
+!backend/go.sum
+!backend/**/*.go
+!backend/**/*.sql
+!web/package*.json
+!web/index.html
+!web/tsconfig*.json
+!web/vite.config.ts
+!web/public/**
+!web/src/**
+!analytics/pyproject.toml
+!analytics/src/**
+!skills/resume/**
+**/.env*
+**/__pycache__
+**/*.pyc

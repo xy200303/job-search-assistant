@@ -1,11 +1,11 @@
-import { mpCareerApi, type CareerChat, type ChatSummary } from '../../api/career';
+import { mpCareerApi, type CareerChat, type ChatJobSearch, type ChatSummary } from '../../api/career';
 import { MpApiError } from '../../api/client';
 import { t } from '../../i18n/index';
 import { getMpAuth } from '../../stores/auth';
 import { applyCareerChrome, requireMpAuth, showMpError } from '../../utils/career';
 
 function labels() {
-  const names = ['jobResults', 'snapshot', 'noJobs', 'firstFive', 'unspecified', 'jobPay', 'jobCity', 'jobEducation', 'jobIndustry',
+  const names = ['searching', 'searchDone', 'resultCount', 'jobResults', 'snapshot', 'noJobs', 'firstFive', 'unspecified', 'jobPay', 'jobCity', 'jobEducation', 'jobIndustry',
     'discardTitle', 'discardBody', 'discard', 'keepEditing', 'deleteDraft', 'synced', 'syncFailed', 'sync', 'gone', 'keepDraft', 'welcome', 'subtitle', 'input', 'send', 'busy', 'error', 'cloudNotice', 'history', 'new',
     'rename', 'delete', 'confirm', 'more', 'empty', 'scenes', 'upload', 'coach', 'match', 'assessment', 'network', 'cancel'];
   const result: Record<string, string> = {};
@@ -14,9 +14,15 @@ function labels() {
 }
 
 let owner = '';
+type LiveReply = { content: string; searching?: string; job_search?: ChatJobSearch };
+const markdown = (content: string) => content.replace(/!\[/g, '！[');
+function displayChat(chat: CareerChat) {
+  return { ...chat, messages: chat.messages.map(item => item.role === 'assistant' ? { ...item, content: markdown(item.content) } : item) };
+}
 Page({
   data: {
     labels: labels(), chat: null as CareerChat | null, text: '', busy: false,
+    live: null as LiveReply | null, expanded: -1,
     recovery: '' as '' | 'synced' | 'syncFailed' | 'gone',
     history: [] as ChatSummary[], listing: false, more: false, scrollTo: '',
   },
@@ -31,7 +37,11 @@ Page({
     this.setData({ labels: labels() });
   },
   reset() {
-    this.setData({ chat: null, recovery: '', text: '', history: [], listing: false, busy: false, scrollTo: '' });
+    this.setData({ chat: null, live: null, expanded: -1, recovery: '', text: '', history: [], listing: false, busy: false, scrollTo: '' });
+  },
+  toggleProcess(event: WechatMiniprogram.TouchEvent) {
+    const index = Number(event.currentTarget.dataset.index);
+    this.setData({ expanded: this.data.expanded === index ? -1 : index });
   },
   input(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
     this.setData({ text: event.detail.value });
@@ -42,7 +52,7 @@ Page({
     if (action === 'send' && (this.data.recovery === 'syncFailed' || this.data.recovery === 'gone')) return;
     const { chat, text, history } = this.data;
     const { token, tenantId } = auth;
-    const valid = () => getMpAuth()?.token === token && owner === token;
+    const valid = () => getMpAuth()?.token === token && getMpAuth()?.tenantId === tenantId && owner === token;
     this.setData({ busy: true });
     try {
       if (action === 'list' || action === 'more') {
@@ -58,13 +68,22 @@ Page({
       }
       let saved: CareerChat;
       if (action === 'send' && text.trim()) {
-        saved = await mpCareerApi.sendChat(token, tenantId, { id: chat?.id, revision: chat?.revision ?? 0, text: text.trim(), consent: true });
+        let content = '';
+        this.setData({ live: { content }, scrollTo: 'live-reply' });
+        saved = await mpCareerApi.sendChat(token, tenantId, { id: chat?.id, revision: chat?.revision ?? 0, text: text.trim(), consent: true }, event => {
+          if (!valid()) return;
+          if (event.type === 'delta') {
+            content += event.text;
+            this.setData({ 'live.content': markdown(content) });
+          } else if (event.type === 'tool_start') this.setData({ 'live.searching': event.query });
+          else if (event.type === 'tool_result') this.setData({ 'live.job_search': event.search, 'live.searching': '' });
+        });
       } else if (action === 'open') {
         saved = await mpCareerApi.openChat(token, tenantId, id);
       } else if (action === 'rename' && title.trim()) {
         saved = await mpCareerApi.renameChat(token, tenantId, id, title.trim());
       } else return;
-      if (valid()) this.setData({ chat: saved, recovery: '', listing: false,
+      if (valid()) this.setData({ chat: displayChat(saved), live: null, expanded: -1, recovery: '', listing: false,
         text: action === 'rename' ? text : '', scrollTo: `msg-${saved.messages.length - 1}` });
     } catch (error) {
       if (!valid()) return;
@@ -80,14 +99,14 @@ Page({
       }
       showMpError(error, this.data.labels.error);
     } finally {
-      if (valid()) this.setData({ busy: false });
+      if (valid()) this.setData({ busy: false, live: null });
     }
   },
   async syncChat(id: string, token: string, tenantId: string) {
     const valid = () => getMpAuth()?.token === token && owner === token && this.data.chat?.id === id;
     try {
       const latest = await mpCareerApi.openChat(token, tenantId, id);
-      if (valid()) this.setData({ chat: latest, recovery: 'synced',
+      if (valid()) this.setData({ chat: displayChat(latest), live: null, recovery: 'synced',
         scrollTo: `msg-${latest.messages.length - 1}` });
     } catch (error) {
       if (!valid()) return;

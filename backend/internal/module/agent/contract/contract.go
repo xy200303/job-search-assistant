@@ -56,6 +56,7 @@ type ScopedMessage struct {
 // ScopedTurnInput is a headless, tool-free model turn used by bounded career features.
 // Tools are intentionally absent so callers cannot expand the model's authority.
 type ScopedTurnInput struct {
+	OnTextDelta func(string) error `json:"-"`
 	TraceID     string
 	TenantID    string
 	UserID      string

@@ -282,15 +282,19 @@ export async function hubFetchSignedJson<T>(signedUrl: string, signal?: AbortSig
   return payload.data;
 }
 
-export interface StreamResponsesOptions {
+export interface StreamResponsesOptions<Frame = RealtimeStreamFrame> {
   body: Record<string, unknown>;
   accessToken: string;
   tenantId?: string;
   signal?: AbortSignal;
-  onFrame: (frame: RealtimeStreamFrame) => void;
+  onFrame: (frame: Frame) => void;
 }
 
 export async function hubStreamResponses(opts: StreamResponsesOptions): Promise<void> {
+  return hubEventStream('/api/v1/responses', opts);
+}
+
+export async function hubEventStream<Frame>(path: string, opts: StreamResponsesOptions<Frame>): Promise<void> {
   const headers = buildAuthHeaders({
     body: opts.body,
     accessToken: opts.accessToken,
@@ -300,7 +304,7 @@ export async function hubStreamResponses(opts: StreamResponsesOptions): Promise<
 
   let res: Response;
   try {
-    res = await fetch('/api/v1/responses', {
+    res = await fetch(path, {
       method: 'POST',
       headers,
       body: JSON.stringify(opts.body),
@@ -317,7 +321,7 @@ export async function hubStreamResponses(opts: StreamResponsesOptions): Promise<
     } catch {
       // ignore non-json body
     }
-    notifyUnauthorizedIfNeeded(res.status, errPayload.code, '/api/v1/responses');
+    notifyUnauthorizedIfNeeded(res.status, errPayload.code, path);
     throw new HubApiError(
       errPayload.code ?? res.status,
       errPayload.err_key ?? 'err.internal',
@@ -330,30 +334,23 @@ export async function hubStreamResponses(opts: StreamResponsesOptions): Promise<
   const decoder = new TextDecoder('utf-8');
   let buffer = '';
 
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-
-    let boundary = buffer.indexOf('\n\n');
-    while (boundary !== -1) {
-      const rawBlock = buffer.slice(0, boundary);
-      buffer = buffer.slice(boundary + 2);
-      for (const line of rawBlock.split('\n')) {
-        const trimmed = line.trim();
-        if (trimmed.startsWith('data:')) {
-          const jsonStr = trimmed.slice(5).trim();
-          if (jsonStr && jsonStr !== '[DONE]') {
-            try {
-              const frame = JSON.parse(jsonStr) as RealtimeStreamFrame;
-              opts.onFrame(frame);
-            } catch {
-              // ignore malformed chunk
-            }
-          }
-        }
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const blocks = (buffer + decoder.decode(value, { stream: true })).split(/\r?\n\r?\n/);
+      buffer = blocks.pop() ?? '';
+      for (const block of blocks) {
+        const data = block.split(/\r?\n/).filter(line => line.startsWith('data:'))
+          .map(line => line.slice(5).trimStart()).join('\n').trim();
+        if (data && data !== '[DONE]') opts.onFrame(JSON.parse(data) as Frame);
       }
-      boundary = buffer.indexOf('\n\n');
     }
+  } catch (error) {
+    await reader.cancel().catch(() => undefined);
+    if (error instanceof HubApiError) throw error;
+    throw new HubApiError(0, 'err.network', 'Network error');
+  } finally {
+    reader.releaseLock();
   }
 }

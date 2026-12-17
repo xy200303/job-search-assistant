@@ -137,7 +137,7 @@ func maskAppID(raw string) string {
 func (s *Service) GetPublicAuthConfig(ctx context.Context) *PublicAuthConfigDTO {
 	kv := s.readEffectiveSysConfigMap(ctx, "")
 	multi := s.cfg.DeploymentMode == config.ModeSaaS
-	smsOn := strings.EqualFold(kv["auth.sms_login_enabled"], "true") && s.cfg.SMS.Enabled
+	smsOn := strings.EqualFold(kv["auth.sms_login_enabled"], "true") && s.cfg.SMS.Configured()
 	wechatToggle := strings.EqualFold(kv["auth.wechat_login_enabled"], "true")
 	wechatWebOn := wechatToggle && s.cfg.WeChatWeb.Configured()
 	wechatAppOn := wechatToggle && s.cfg.WeChatApp.Configured()
@@ -164,7 +164,7 @@ func (s *Service) GetAdminAuthSettings(ctx context.Context, tenantID string) *Ad
 		RegisterEnabled:      strings.EqualFold(kv["auth.register_enabled"], "true"),
 		AllowCreateTenant:    (s.cfg.DeploymentMode == config.ModeSaaS) && strings.EqualFold(kv["auth.register_allow_create_tenant"], "true"),
 		SMSLoginEnabled:      strings.EqualFold(kv["auth.sms_login_enabled"], "true"),
-		SMSEnvConfigured:     s.cfg.SMS.Enabled,
+		SMSEnvConfigured:     s.cfg.SMS.Configured(),
 		WeChatEnabled:        strings.EqualFold(kv["auth.wechat_login_enabled"], "true"),
 		WeChatConfigured:     s.cfg.WeChatWeb.Configured(),
 		WeChatAppIDMasked:    maskAppID(s.cfg.WeChatWeb.AppID),

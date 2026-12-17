@@ -269,6 +269,16 @@ export const hubApi = {
       body: { phone, password, channel: 'web' },
     }),
 
+  sendLoginSms: (phone: string) =>
+    hubRequest<{ cooldown_seconds: number }>('/api/v1/auth/sms/send', {
+      method: 'POST', body: { phone },
+    }),
+
+  loginSms: (phone: string, code: string) =>
+    hubRequest<LoginResponseDTO>('/api/v1/auth/login/sms', {
+      method: 'POST', body: { phone, code },
+    }),
+
   registerAccount: (payload: {
     phone: string;
     name: string;

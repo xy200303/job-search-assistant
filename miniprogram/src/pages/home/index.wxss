@@ -19,6 +19,8 @@
 .section { font-size: 30rpx; font-weight: 600; margin-top: 28rpx; }
 .pair button { width: 48%; margin-top: 18rpx; padding: 30rpx 0; background: var(--c-primary-pale); font-size: 29rpx; font-weight: 500; }
 .stream { flex: 1; min-height: 0; }
+.home .process { text-align: left; min-height: 44px; padding-left: 0; color: var(--c-ink-soft); }
+.message.assistant { white-space: normal; }
 .message { white-space: pre-wrap; word-break: break-all; font-size: 30rpx; line-height: 1.7; margin: 22rpx 0; }
 .user { margin-left: 64rpx; padding: 20rpx; background: var(--c-primary-pale); border-radius: 22rpx; }
 .row { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }

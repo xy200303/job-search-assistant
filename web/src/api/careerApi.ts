@@ -1,4 +1,5 @@
-import { hubDownload, hubRequest, hubUploadFile } from '@/api/client';
+import { HubApiError, hubDownload, hubEventStream, hubRequest, hubUploadFile } from '@/api/client';
+import i18n from '@/i18n';
 
 export interface ResumeExperience {
   name: string;
@@ -307,6 +308,7 @@ export interface ChatSummary {
 }
 
 export interface ChatJobSearch {
+  duration_ms?: number;
   version: string;
   query: string;
   has_more: boolean;
@@ -325,6 +327,12 @@ export interface CareerChat extends ChatSummary {
   messages: { role: 'user' | 'assistant'; content: string; job_search?: ChatJobSearch }[];
 }
 
+type ChatUpdate = { type: 'delta'; text: string }
+  | { type: 'tool_start'; tool: 'search_jobs'; query: string }
+  | { type: 'tool_result'; tool: 'search_jobs'; search: ChatJobSearch };
+type ChatEvent = ChatUpdate | { type: 'start' } | { type: 'done'; chat: CareerChat }
+  | { type: 'error'; code: number; err_key: string; params?: Record<string, unknown> };
+
 export const careerApi = {
   chats(token: string, tenant: string, page = 1) {
     return hubRequest<ChatSummary[]>(`/api/v1/career/chats?page=${page}`, authOpts(token, tenant));
@@ -332,10 +340,21 @@ export const careerApi = {
   openChat(token: string, tenant: string, id: string) {
     return hubRequest<CareerChat>(`/api/v1/career/chats/${encodeURIComponent(id)}`, authOpts(token, tenant));
   },
-  sendChat(token: string, tenant: string, input: { id?: string; revision: number; text: string; consent: boolean }) {
-    return hubRequest<CareerChat>('/api/v1/career/chats', {
-      ...authOpts(token, tenant), method: 'POST', body: input,
+  async sendChat(token: string, tenant: string, input: { id?: string; revision: number; text: string; consent: boolean },
+    signal: AbortSignal, update: (event: ChatUpdate) => void): Promise<CareerChat> {
+    let saved: CareerChat | undefined;
+    await hubEventStream<ChatEvent>('/api/v1/career/chats', {
+      accessToken: token, tenantId: tenant, body: input, signal,
+      onFrame(event) {
+        if (event.type === 'error') throw new HubApiError(event.code, event.err_key, i18n.t('career.dialogue.error'), event.params);
+        if (event.type === 'done') saved = event.chat;
+        else if (event.type !== 'start') update(event);
+      },
     });
+    if (!saved?.id || (input.id && input.id !== saved.id) || saved.messages.at(-1)?.role !== 'assistant') {
+      throw new HubApiError(0, 'err.network', 'Network error');
+    }
+    return saved;
   },
   renameChat(token: string, tenant: string, id: string, title: string) {
     return hubRequest<CareerChat>(`/api/v1/career/chats/${encodeURIComponent(id)}`, {

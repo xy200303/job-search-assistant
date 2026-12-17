@@ -141,7 +141,7 @@ func SeedBaseline(ctx context.Context, store *Store, cfg *config.Config) error {
 	// 7. Builtin Career Connector ONLY
 	_ = db.Exec(`
 		INSERT INTO mcp_servers (id, tenant_id, code, name, endpoint_url, transport, auth_ciphertext, source_type, target_system_url, user_auth_mode, auth_scopes_json, has_mcp, has_event_stream, event_action_mode, event_window_sec, tools_count, avg_latency_ms, is_builtin, enabled)
-		VALUES ('0193a800-0010-7000-8000-000000000003', $1, 'builtin-career', '求职助手工具', 'builtin://internal/module/career', 'Cloud Built-in', NULL, 'builtin', 'builtin://career', 'none', '[]', TRUE, FALSE, 'notify_only', 60, 4, 18, TRUE, TRUE)
+		VALUES ('0193a800-0010-7000-8000-000000000003', $1, 'builtin-career', '求职助手工具', 'builtin://internal/module/career', 'Cloud Built-in', NULL, 'builtin', 'builtin://career', 'none', '[]', TRUE, FALSE, 'notify_only', 60, 6, 18, TRUE, TRUE)
 		ON CONFLICT (tenant_id, code) DO NOTHING
 	`, SeedTenantPrimaryID)
 

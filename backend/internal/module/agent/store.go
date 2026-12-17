@@ -589,3 +589,23 @@ func truncateRunes(s string, maxLen int) string {
 	}
 	return string(r[:maxLen]) + "…"
 }
+
+// sessionAttachment limits original-file imports to user uploads in this chat.
+func (s *Store) sessionAttachment(ctx context.Context, tenant, user, session, path string) (string, int64) {
+	var row struct {
+		Name string
+		Size int64
+	}
+	err := s.db.DB.WithContext(ctx).Raw(`
+ SELECT file->>'name' AS name,(file->>'size_bytes')::bigint AS size
+ FROM agent_sessions s JOIN agent_messages m ON m.session_id=s.id AND m.tenant_id=s.tenant_id
+ CROSS JOIN LATERAL jsonb_array_elements(m.items_json) item
+ CROSS JOIN LATERAL jsonb_array_elements(item->'files') file
+ WHERE s.tenant_id=? AND s.user_id=? AND s.id=? AND m.role='user'
+ AND item->>'type'='attachments' AND file->>'path'=? ORDER BY m.seq DESC LIMIT 1
+ `, tenant, user, session, path).Scan(&row).Error
+	if err != nil {
+		return "", 0
+	}
+	return row.Name, row.Size
+}

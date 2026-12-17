@@ -299,6 +299,9 @@ func (w *itemWriter) ToolFinished(ctx context.Context, callID, rawName, result s
 		liveFiles = signedFiles
 	}
 
+	if !failed && (step.ToolName == toolcontract.ToolGetResume || step.ToolName == toolcontract.ToolListResumes || step.ToolName == toolcontract.ToolResume) {
+		result = step.Title
+	}
 	step.Detail = truncateString(result, 1200)
 	step.DurationMs = max(1, durationMs)
 	step.Failed = failed

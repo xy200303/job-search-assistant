@@ -785,3 +785,20 @@ func FormatSize(b int64) string {
 	}
 	return fmt.Sprintf("%d B", b)
 }
+
+// OwnedUpload resolves attachment metadata without reading the original a second time.
+func (s *Service) OwnedUpload(ctx context.Context, tenant, user, id string) (*filecontract.FileMeta, error) {
+	if _, err := uuid.Parse(id); err != nil || tenant == "" || user == "" {
+		return nil, errs.ErrForbidden
+	}
+	var meta filecontract.FileMeta
+	err := s.store.DB.WithContext(ctx).Raw("SELECT id::text AS id, name, size_bytes, mime_type FROM upload_files WHERE id=? AND tenant_id=? AND user_id=?", id, tenant, user).Scan(&meta).Error
+	if err != nil {
+		return nil, err
+	}
+	if meta.ID == "" {
+		return nil, errs.ErrForbidden
+	}
+	meta.Ext = strings.ToLower(strings.TrimPrefix(filepath.Ext(meta.Name), "."))
+	return &meta, nil
+}

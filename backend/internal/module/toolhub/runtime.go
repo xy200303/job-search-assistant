@@ -26,25 +26,27 @@ import (
 
 // Invocation carries the trusted execution context for a single tool call.
 type Invocation struct {
-	TraceID        string
-	TenantID       string
-	UserID         string
-	ProjectID      string
-	SessionID      string
-	Principal      *middleware.Principal
-	PermMode       string // workspace_edit | confirm | readonly
-	BoundDeviceID  string
-	BoundLocalPath string
-	Code           string
-	Args           map[string]any
-	OnConfirm      func(prompt toolcontract.ConfirmPrompt)
-	OnAsk          func(prompt toolcontract.AskPrompt)
-	OnDeliverable  func(notice toolcontract.DeliverableNotice)
+	SessionAttachment func(context.Context, string) (string, int64)
+	TraceID           string
+	TenantID          string
+	UserID            string
+	ProjectID         string
+	SessionID         string
+	Principal         *middleware.Principal
+	PermMode          string // workspace_edit | confirm | readonly
+	BoundDeviceID     string
+	BoundLocalPath    string
+	Code              string
+	Args              map[string]any
+	OnConfirm         func(prompt toolcontract.ConfirmPrompt)
+	OnAsk             func(prompt toolcontract.AskPrompt)
+	OnDeliverable     func(notice toolcontract.DeliverableNotice)
 }
 
 // Runtime is the SINGLE unified entry point for all tool discovery, RBAC checks,
 // human-in-the-loop write approvals, execution (Runbox / Career / Remote MCP / Desktop WS), and audit logging.
 type Runtime struct {
+	resumes    careercontract.Resumes
 	store      *database.Store
 	career     careercontract.Service
 	mcpHub     mcpcontract.Service
@@ -81,6 +83,8 @@ func NewRuntime(
 		httpClient: &http.Client{Timeout: 25 * time.Second},
 	}
 }
+
+func (r *Runtime) WithResumes(s careercontract.Resumes) *Runtime { r.resumes = s; return r }
 
 func (r *Runtime) WithSandbox(sb sandbox.Backend, files filecontract.Service) *Runtime {
 	r.sandbox = sb
@@ -145,10 +149,12 @@ func (r *Runtime) BuildModelTools(baseInv Invocation) []engine.Tool {
 		toolcontract.ToolCallTool,
 		toolcontract.ToolAskUser,
 	}
+	if r.resumes != nil {
+		entryCodes = append(entryCodes, toolcontract.ToolResume)
+	}
 	if r.SandboxEnabled() {
 		entryCodes = append(entryCodes,
 			toolcontract.ToolSandboxExec,
-			toolcontract.ToolResume,
 			toolcontract.ToolSendFile,
 			toolcontract.ToolReadImage,
 		)
@@ -422,7 +428,7 @@ func (r *Runtime) searchTools(ctx context.Context, inv Invocation) any {
 		if sp.Code == toolcontract.ToolSearchTools || sp.Code == toolcontract.ToolCallTool {
 			continue
 		}
-		if sp.Code == toolcontract.ToolResume && !sandboxOnline {
+		if (sp.Code == toolcontract.ToolResume || sp.Code == toolcontract.ToolListResumes || sp.Code == toolcontract.ToolGetResume) && r.resumes == nil {
 			continue
 		}
 		if sp.Domain == "sandbox" && !sandboxOnline && sp.Code != toolcontract.ToolReadImage {
@@ -629,8 +635,8 @@ func (r *Runtime) dispatch(ctx context.Context, inv Invocation, spec toolcontrac
 	case toolcontract.ToolWebFetch:
 		return r.runWebFetch(ctx, inv)
 
-	case toolcontract.ToolResume:
-		return r.generateResume(ctx, inv)
+	case toolcontract.ToolResume, toolcontract.ToolListResumes, toolcontract.ToolGetResume:
+		return r.resumeTool(ctx, inv)
 	case toolcontract.ToolSearchJobs, toolcontract.ToolMatch, toolcontract.ToolRelated:
 		if r.career == nil {
 			return nil, fmt.Errorf("未配置已发布的岗位数据")

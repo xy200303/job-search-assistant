@@ -1,0 +1,32 @@
+.resume-index { min-height: 144px; padding-block: 8px; }
+.resume-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 16px 8px;
+  background: transparent;
+  color: var(--ant-color-text);
+  border: 0;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.resume-row:hover { background: var(--ant-color-fill-quaternary); }
+.resume-row:focus-visible { outline: 2px solid var(--ant-color-primary); outline-offset: -2px; }
+.resume-mark { color: var(--ant-color-primary); font-size: 24px; }
+.resume-meta { min-width: 0; flex: 1; }
+.resume-meta > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resume-meta > span { font-size: 12px; color: var(--ant-color-text-secondary); margin-top: 3px; }
+.resume-form { padding: 8px 10px 0 2px; }
+.resume-form > * { margin-bottom: 12px; }
+.resume-form .ant-form-item { margin-bottom: 14px; min-width: 0; }
+.resume-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; margin-bottom: 0; }
+.resume-form section { padding-top: 10px; border-top: 1px solid var(--ant-color-border-secondary); }
+.resume-entry { margin-block: 12px; padding-left: 16px; border-left: 2px solid var(--ant-color-primary-border); }
+@media (max-width: 540px) {
+  .resume-grid { grid-template-columns: 1fr; }
+  .resume-row { padding-inline: 2px; gap: 6px; }
+  .resume-mark { font-size: 18px; }
+}

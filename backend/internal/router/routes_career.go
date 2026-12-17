@@ -1,0 +1,17 @@
+package router
+
+import (
+	"net/http"
+
+	"gitee.com/etvec/aether-pm-hub/backend/internal/module/career"
+	"github.com/gin-gonic/gin"
+)
+
+func registerCareerRoutes(api *gin.RouterGroup, c *Container, h *career.ResumeHandler) {
+	resumes := api.Group("/resumes", c.Access.Require("workspace.chat.invoke"))
+	resumes.GET("", h.List)
+	resumes.GET("/:id", h.Get)
+	limit := func(ctx *gin.Context) { ctx.Request.Body = http.MaxBytesReader(ctx.Writer, ctx.Request.Body, 256<<10) }
+	resumes.POST("", limit, h.Save)
+	resumes.PUT("/:id", limit, h.Save)
+}

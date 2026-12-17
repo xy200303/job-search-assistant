@@ -1,0 +1,57 @@
+<view class="mp-page {{dark ? 'theme-dark' : ''}}">
+  <block wx:if="{{!editing}}">
+    <t-button theme="primary" block disabled="{{busy}}" bind:tap="onOpen">{{labels.create}}</t-button>
+    <view wx:if="{{!rows.length && !error && !busy}}" class="notice mp-muted">{{labels.empty}}</view>
+    <view class="mp-card row" wx:for="{{rows}}" wx:key="id" data-id="{{item.id}}" bindtap="onOpen">
+      <view class="mp-row-between">
+        <text class="heading clip">{{item.title}}</text>
+        <text class="{{item.draft ? 'pending' : 'mp-muted'}}">{{item.draft ? labels.draft : labels.confirmed}}</text>
+      </view>
+      <view class="clip mp-muted">{{item.target}} {{item.updated_at}}</view>
+      <view wx:if="{{item.original_name}}" class="clip mp-muted">{{item.original_name}}</view>
+    </view>
+    <view wx:if="{{busy}}" class="notice mp-muted">{{labels.loading}}</view>
+    <view wx:if="{{error}}" class="error">{{error}}</view>
+    <t-button wx:if="{{more || error}}" disabled="{{busy}}" block variant="outline" bind:tap="onMore">{{error ? labels.retry : labels.more}}</t-button>
+  </block>
+  <block wx:else>
+    <view class="mp-card">
+      <view class="action" bindtap="onBack">{{labels.back}}</view>
+      <view wx:if="{{current.draft}}" class="pending">{{labels.review}}</view>
+      <view class="action clip" wx:if="{{current.original_url}}" bindtap="onFile">{{labels.file}} · {{current.original_name}}</view>
+      <view class="mp-muted">{{labels.title}}</view>
+      <input value="{{title}}" data-path="title" bindinput="onChange" maxlength="120" disabled="{{busy}}" />
+      <block wx:for="{{fields}}" wx:key="*this">
+        <view class="mp-muted">{{labels[item]}}</view>
+        <input value="{{content[item]}}" data-path="content.{{item}}" bindinput="onChange" maxlength="-1" disabled="{{busy}}" />
+      </block>
+      <view class="mp-muted">{{labels.summary}}</view>
+      <textarea value="{{content.summary}}" data-path="content.summary" bindinput="onChange" maxlength="-1" disabled="{{busy}}" auto-height />
+    </view>
+    <view class="mp-card" wx:for="{{sections}}" wx:for-item="section" wx:key="key">
+      <view class="mp-row-between">
+        <text class="heading">{{labels[section.key]}}</text>
+        <text class="action" data-section="{{section.key}}" bindtap="onEntry">{{labels.add}}</text>
+      </view>
+      <view wx:for="{{content[section.key]}}" wx:key="index">
+        <view class="mp-muted">{{labels[section.org]}}</view>
+        <input value="{{item.organization}}" data-path="content.{{section.key}}[{{index}}].organization" bindinput="onChange" maxlength="-1" disabled="{{busy}}" />
+        <view class="mp-muted">{{labels[section.role]}}</view>
+        <input value="{{item.role}}" data-path="content.{{section.key}}[{{index}}].role" bindinput="onChange" maxlength="-1" disabled="{{busy}}" />
+        <view class="mp-muted">{{labels.period}}</view>
+        <input value="{{item.period}}" data-path="content.{{section.key}}[{{index}}].period" bindinput="onChange" maxlength="-1" disabled="{{busy}}" />
+        <view class="mp-muted">{{labels.description}}</view>
+        <textarea value="{{item.description}}" data-path="content.{{section.key}}[{{index}}].description" bindinput="onChange" maxlength="-1" disabled="{{busy}}" auto-height />
+        <view class="error" data-section="{{section.key}}" data-index="{{index}}" bindtap="onEntry">{{labels.remove}}</view>
+      </view>
+    </view>
+    <view class="mp-card">
+      <view class="mp-muted">{{labels.skills}}</view>
+      <textarea value="{{skills}}" data-path="skills" bindinput="onChange" placeholder="{{labels.lines}}" maxlength="-1" disabled="{{busy}}" auto-height />
+      <view class="mp-muted">{{labels.awards}}</view>
+      <textarea value="{{awards}}" data-path="awards" bindinput="onChange" placeholder="{{labels.lines}}" maxlength="-1" disabled="{{busy}}" auto-height />
+    </view>
+    <view wx:if="{{error}}" class="error">{{error}}</view>
+    <t-button theme="primary" block loading="{{busy}}" bind:tap="onSave">{{current.draft ? labels.confirm : labels.save}}</t-button>
+  </block>
+</view>

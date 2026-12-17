@@ -1,0 +1,12 @@
+.row { margin-top: 22rpx; }
+.heading { font-size: 32rpx; font-weight: 600; flex: 1; min-width: 0; margin-right: 12rpx; }
+.clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-muted { margin-top: 14rpx; }
+.notice { padding: 40rpx 20rpx; line-height: 1.7; }
+.pending { color: var(--td-warning-color); font-size: 26rpx; }
+.action, .error { padding: 20rpx 0; font-size: 28rpx; color: var(--td-brand-color); }
+.error { color: var(--td-error-color); }
+input, textarea {
+  width: 100%; box-sizing: border-box; min-height: 78rpx;
+  padding: 14rpx 0; font-size: 30rpx; border-bottom: 1rpx solid var(--td-component-stroke);
+}

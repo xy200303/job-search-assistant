@@ -1,12 +1,17 @@
 package toolhub
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"path"
 	"strings"
 
-	"github.com/google/uuid"
+	rc "gitee.com/etvec/aether-pm-hub/backend/internal/module/career/contract"
+	fc "gitee.com/etvec/aether-pm-hub/backend/internal/module/file/contract"
+	tc "gitee.com/etvec/aether-pm-hub/backend/internal/module/toolhub/contract"
+	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/sandbox"
 )
 
 func stringList(v any) ([]string, error) {
@@ -27,67 +32,94 @@ func stringList(v any) ([]string, error) {
 	return out, nil
 }
 
-// generateResume materializes a new draft in the caller's sandbox. The original
-// file delivery path signs the preview and leaves archival to the user.
-func (r *Runtime) generateResume(ctx context.Context, inv Invocation) (any, error) {
-	fields := []struct {
-		key, label string
-		list       bool
-	}{
-		{"name", "姓名", false}, {"target", "求职意向", false}, {"summary", "个人简介", false},
-		{"education", "教育经历", true}, {"experience", "工作与实习", true}, {"projects", "项目经历", true},
-		{"skills", "专业技能", true}, {"awards", "证书与荣誉", true},
+func (r *Runtime) resumeTool(ctx context.Context, inv Invocation) (any, error) {
+	if r.resumes == nil || inv.Principal == nil || inv.UserID == "" || inv.Principal.UserID != inv.UserID || inv.TenantID == "" {
+		return nil, fmt.Errorf("简历工具需要本人登录")
 	}
-	draft := map[string]any{}
-	var preview strings.Builder
-	preview.WriteString("# 简历草稿\n")
-	for _, field := range fields {
-		value, ok := inv.Args[field.key]
-		if !ok {
-			continue
-		}
-		var text string
-		if field.list {
-			items, err := stringList(value)
-			if err != nil {
-				return nil, err
-			}
-			if len(items) == 0 {
-				continue
-			}
-			draft[field.key] = items
-			text = "- " + strings.Join(items, "\n- ")
-		} else {
-			s, ok := value.(string)
-			if !ok || len(s) > 8192 {
-				return nil, fmt.Errorf("请检查%s", field.label)
-			}
-			text = strings.TrimSpace(s)
-			if text == "" {
-				continue
-			}
-			draft[field.key] = text
-		}
-		fmt.Fprintf(&preview, "\n## %s\n\n%s\n", field.label, text)
-	}
-	if len(draft) == 0 || len(draft) != len(inv.Args) || preview.Len() > 48000 {
-		return nil, fmt.Errorf("简历字段为空、未定义或超出长度限制")
-	}
-	data, err := json.Marshal(draft)
-	if err != nil {
-		return nil, err
-	}
-	base := "out/resume-" + uuid.NewString()
-	for _, file := range []struct{ ext, content string }{{".json", string(data)}, {".md", preview.String()}} {
-		inv.Args = map[string]any{"path": base + file.ext, "content": file.content}
-		if _, err := r.runSandboxWrite(ctx, inv); err != nil {
+	id, _ := inv.Args["resume_id"].(string)
+	switch inv.Code {
+	case tc.ToolListResumes:
+		return r.resumes.List(ctx, inv.TenantID, inv.UserID, intFromMap(inv.Args, "offset", 0))
+	case tc.ToolGetResume:
+		item, err := r.resumes.Get(ctx, inv.TenantID, inv.UserID, id, false)
+		if err != nil {
 			return nil, err
 		}
+		item.OriginalURL = ""
+		item.OriginalFileID = ""
+		return item, nil
 	}
-	inv.Args = map[string]any{"path": base + ".md", "name": "简历草稿.md"}
-	card, err := r.runSendFile(ctx, inv)
+
+	// Decode native tool arguments into the same fields used by the editor.
+	// Unspecified fields on an edit inherit the current version.
+	var args struct {
+		rc.ResumeContent
+		ID       string `json:"resume_id"`
+		Revision int    `json:"revision"`
+		Title    string `json:"title"`
+		Path     string `json:"original_path"`
+	}
+	in := rc.ResumeInput{}
+	if id != "" {
+		current, err := r.resumes.Get(ctx, inv.TenantID, inv.UserID, id, false)
+		if err != nil {
+			return nil, err
+		}
+		in.OriginalFileID = current.OriginalFileID
+		args.Title = current.Title
+		args.ResumeContent = current.Content
+		if intFromMap(inv.Args, "revision", 0) != current.Revision {
+			return nil, fmt.Errorf("请重新读取当前简历后再更新")
+		}
+	}
+	raw, err := json.Marshal(inv.Args)
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"draft_path": base + ".json", "preview": card}, nil
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&args); err != nil || args.ID != id {
+		return nil, fmt.Errorf("简历工具参数无效，请检查字段类型")
+	}
+	in.Title = strings.TrimSpace(args.Title)
+	if in.Title == "" {
+		in.Title = strings.TrimSpace(args.Target)
+	}
+	if in.Title == "" {
+		in.Title = "简历草稿"
+	}
+	in.Content = args.ResumeContent
+	in.Revision = args.Revision
+	if args.Path != "" {
+		clean, ok := sandbox.CleanRelativePath(args.Path)
+		if !ok || !strings.HasPrefix(clean, "files/") || inv.SessionAttachment == nil || r.files == nil {
+			return nil, fmt.Errorf("请使用本次对话上传的原附件")
+		}
+		name, size := inv.SessionAttachment(ctx, clean)
+		if name == "" || size <= 0 || size > 20<<20 {
+			return nil, fmt.Errorf("找不到当前会话的原始附件，请重新上传")
+		}
+		switch strings.ToLower(path.Ext(name)) {
+		case ".pdf", ".doc", ".docx", ".txt", ".md", ".png", ".jpg", ".jpeg", ".webp":
+		default:
+			return nil, fmt.Errorf("不支持此简历文件类型")
+		}
+		mime, data, err := r.files.ReadSandboxBytes(ctx, inv.TenantID, inv.UserID, clean, 20<<20)
+		if err != nil || int64(len(data)) != size {
+			return nil, fmt.Errorf("原始附件已失效或被修改，请重新上传")
+		}
+		saved, err := r.files.SaveFile(ctx, fc.SaveInput{TenantID: inv.TenantID, UserID: inv.UserID, Scene: "agent_input", SourceKind: "sandbox", FileName: name, MimeType: mime, Data: data})
+		if err != nil {
+			return nil, fmt.Errorf("无法保存原始附件")
+		}
+		in.OriginalFileID = saved.FileID
+	}
+	if id == "" && args.Path == "" && args.Name == "" && args.Target == "" && args.Summary == "" && len(args.Education)+len(args.Experience)+len(args.Projects)+len(args.Skills)+len(args.Awards) == 0 {
+		return nil, fmt.Errorf("请先提供简历内容")
+	}
+	result, err := r.resumes.Save(ctx, inv.TenantID, inv.UserID, id, in, true)
+	if err != nil {
+		return nil, err
+	}
+	return result.ResumeSummary, nil
 }

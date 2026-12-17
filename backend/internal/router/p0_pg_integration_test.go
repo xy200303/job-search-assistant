@@ -229,6 +229,48 @@ func TestP0RealPostgresMigrationAndGovernanceClosedLoop(t *testing.T) {
 	}
 	subToken := subLoginResp["data"].(map[string]any)["access_token"].(string)
 
+	t.Run("personal resume revisions", func(t *testing.T) {
+		const path = "/api/v1/resumes"
+		call := func(method, suffix, token string, input any, status int) any {
+			t.Helper()
+			recorder, envelope := doJSON(method, path+suffix, token, primaryTenantID, input)
+			if recorder.Code != status {
+				t.Fatalf("%s resume got %d, want %d (%v)", method, recorder.Code, status, envelope["err_key"])
+			}
+			return envelope["data"]
+		}
+		call("GET", "", "", nil, 401)
+		input := map[string]any{"title": "QA", "content": map[string]any{"skills": []string{"Go"}}}
+		created := call("POST", "", adminToken, input, 200).(map[string]any)
+		id := created["id"].(string)
+		if created["draft"] != false || created["revision"] != float64(1) {
+			t.Fatal("manual revision")
+		}
+		if err := store.DB.Exec(`INSERT INTO personal_resume_versions (resume_id,revision,tenant_id,user_id,title,content,draft)
+			SELECT resume_id,2,tenant_id,user_id,'Agent',content,true FROM personal_resume_versions WHERE resume_id=?`, id).Error; err != nil {
+			t.Fatal(err)
+		}
+		if call("GET", "/"+id+"?confirmed=true", adminToken, nil, 200).(map[string]any)["title"] != "QA" {
+			t.Fatal("draft replaced confirmed resume")
+		}
+		rows := call("GET", "", adminToken, nil, 200).([]any)
+		if len(rows) != 1 || rows[0].(map[string]any)["draft"] != true {
+			t.Fatal("latest draft missing")
+		}
+		input["revision"] = 1
+		call("PUT", "/"+id, adminToken, input, 409)
+		input["revision"] = 2
+		if call("PUT", "/"+id, adminToken, input, 200).(map[string]any)["revision"] != float64(3) {
+			t.Fatal("confirmation failed")
+		}
+		for _, method := range []string{"GET", "PUT"} {
+			recorder, _ := doJSON(method, path+"/"+id, subToken, primaryTenantID, input)
+			if recorder.Code != 403 && recorder.Code != 404 {
+				t.Fatalf("cross-user %s returned %d", method, recorder.Code)
+			}
+		}
+	})
+
 	t.Run("personal session isolation", func(t *testing.T) {
 		messages := agent.NewStore(store, ctr.FileLink)
 		begin := func(owner, id string) (string, error) {

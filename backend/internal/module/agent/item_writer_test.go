@@ -100,3 +100,7 @@ func TestItemWriterExtractsProducedFilesWithoutPersistingSignedURL(t *testing.T)
 		t.Fatalf("expected both OpenAI annotation.added and file_delivery.added frames, got %+v", emitted)
 	}
 }
+
+func (stubFileSigner) OwnedUpload(context.Context, string, string, string) (*filecontract.FileMeta, error) {
+	return nil, nil
+}

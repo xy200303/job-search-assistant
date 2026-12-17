@@ -44,7 +44,7 @@ import {
   Tooltip,
   Typography,
 } from 'antd';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { type EventInboxItemDTO, hubApi } from '@/api/hubApi';
@@ -64,6 +64,7 @@ import { DEFAULT_PROJECT_ID, useChatStore, type WorkspaceModule } from '@/stores
 import { L } from '@/types/domain';
 
 const { Sider, Content } = Layout;
+const ResumeBook = lazy(() => import('@/pages/career/ResumeBook'));
 
 export default function WorkspaceLayout() {
   const { t } = useTranslation();
@@ -79,6 +80,7 @@ export default function WorkspaceLayout() {
   const locale = useAuthStore((s) => s.locale);
   const logoutToGuest = useAuthStore((s) => s.logoutToGuest);
   const openLoginModal = useAuthStore((s) => s.openLoginModal);
+  const [showResumes, setShowResumes] = useState(false);
 
   const activeModule = useChatStore((s) => s.activeModule);
   const setActiveModule = useChatStore((s) => s.setActiveModule);
@@ -522,6 +524,17 @@ export default function WorkspaceLayout() {
                     <div className="dsh-account-pop-divider" />
 
                     <div className="dsh-account-pop-menu">
+                      <button
+                        type="button"
+                        className="dsh-account-pop-item"
+                        onClick={() => {
+                          setAccountPopoverOpen(false);
+                          setShowResumes(true);
+                        }}
+                      >
+                        <FileTextOutlined className="dsh-account-pop-icon is-primary" />
+                        <span>{t('resume.home')}</span>
+                      </button>
                       {canEnterAdmin && (
                         <button
                           type="button"
@@ -850,6 +863,11 @@ export default function WorkspaceLayout() {
         <FilePreviewPane />
       </Content>
 
+      {showResumes && accessToken && (
+        <Suspense fallback={null}>
+          <ResumeBook key={tenantId} accessToken={accessToken} tenantId={tenantId} close={() => setShowResumes(false)} />
+        </Suspense>
+      )}
       <ConfirmModal
         open={Boolean(pendingDeleteSessionId)}
         title={t('workspace.deleteSessionConfirmTitle')}

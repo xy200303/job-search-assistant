@@ -99,6 +99,7 @@ type ArchivedDossier struct {
 // Service manages unified file persistence (`upload_files`), explicit Dossier archiving (`dossier_files`),
 // pure Runbox streaming workspace files, and HMAC-signed multi-format preview.
 type Service interface {
+	OwnedUpload(ctx context.Context, tenantID, userID, fileID string) (*FileMeta, error)
 	SaveFile(ctx context.Context, in SaveInput) (*SavedFile, error)
 	ArchiveToDossier(ctx context.Context, in ArchiveDossierInput) (*ArchivedDossier, error)
 	ReadFile(ctx context.Context, tenantID, userID, fileID string) (*FileMeta, []byte, error)

@@ -17,6 +17,8 @@ const (
 	ToolMatch            = "match_occupations"
 	ToolRelated          = "related_occupations"
 	ToolResume           = "generate_resume"
+	ToolListResumes      = "list_resumes"
+	ToolGetResume        = "get_resume"
 	ToolDossierList      = "dossier_list_files"
 	ToolDossierRead      = "dossier_read_file"
 	ToolConnectorList    = "connector_list_systems"
@@ -293,17 +295,31 @@ func BuiltinCatalog() []ToolSpec {
 			}},
 		},
 		{
-			Code: ToolResume, Title: "生成结构化简历草稿", Domain: "career", SourceKind: "cloud_calc", Perms: []string{"workspace.chat.invoke"},
-			Description: "根据用户授权的简历原文或本人陈述生成新草稿。只填写已知字段，先在沙箱读取附件，禁止虚构经历。返回文件供用户检查，不会覆盖任何旧版本。",
+			Code: ToolListResumes, Title: "列出我的简历", Domain: "career", SourceKind: "cloud_calc", ReadOnly: true, Perms: []string{"workspace.chat.invoke"},
+			Description: "仅在用户要求使用本人简历时查找其简历名称、岗位和编号，每页 20 份。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"offset": map[string]any{"type": "integer"}}},
+		},
+		{
+			Code: ToolGetResume, Title: "读取我的简历", Domain: "career", SourceKind: "cloud_calc", ReadOnly: true, Perms: []string{"workspace.chat.invoke"},
+			Description: "读取本人选定简历的最新内容、草稿状态和 revision，禁止将未确认内容当成事实。",
+			InputSchema: map[string]any{"type": "object", "required": []string{"resume_id"}, "properties": map[string]any{"resume_id": map[string]any{"type": "string"}}},
+		},
+		{
+			Code: ToolResume, Title: "写入我的简历草稿", Domain: "career", SourceKind: "cloud_calc", Perms: []string{"workspace.chat.invoke"},
+			Description: "把简历原始附件从本次对话的沙箱上传到文件服务，并把结构化内容写入「我的简历」待确认草稿。解析附件必须传 original_path。新建传 title，更新传 resume_id 和 revision，只传修改字段；数组整体替换。不得虚构经历。",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{
-				"name":       map[string]any{"type": "string"},
-				"target":     map[string]any{"type": "string", "description": "意向岗位和城市"},
-				"summary":    map[string]any{"type": "string", "description": "个人简介"},
-				"education":  map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "每项一段教育经历，含学校、专业、学历、时间"},
-				"experience": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "每项一段工作或实习经历，含公司、岗位、时间、成果"},
-				"projects":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
-				"skills":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
-				"awards":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+				"resume_id":     map[string]any{"type": "string", "description": "更新时从 list_resumes 获取；新建省略"},
+				"revision":      map[string]any{"type": "integer", "description": "更新时必填当前版本号"},
+				"original_path": map[string]any{"type": "string", "description": "用户提供的原始沙箱附件路径，例如 files/简历.pdf，禁止使用生成物"},
+				"title":         map[string]any{"type": "string", "description": "简历名称，如 数据分析师 · 校招"},
+				"name":          map[string]any{"type": "string"},
+				"target":        map[string]any{"type": "string", "description": "目标岗位"},
+				"city":          map[string]any{"type": "string"},
+				"phone":         map[string]any{"type": "string"},
+				"email":         map[string]any{"type": "string"},
+				"summary":       map[string]any{"type": "string"},
+				"education":     resumeEntries("学校", "专业和学历"), "experience": resumeEntries("公司", "职位"), "projects": resumeEntries("项目名称", "角色"),
+				"skills": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+				"awards": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
 			}},
 		},
 		{
@@ -405,4 +421,13 @@ func BuiltinCatalog() []ToolSpec {
 			},
 		},
 	}
+}
+
+func resumeEntries(org, role string) map[string]any {
+	return map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{
+		"organization": map[string]any{"type": "string", "description": org},
+		"role":         map[string]any{"type": "string", "description": role},
+		"period":       map[string]any{"type": "string", "description": "起止时间"},
+		"description":  map[string]any{"type": "string", "description": "经历和成果"},
+	}}}
 }

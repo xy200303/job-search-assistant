@@ -76,6 +76,7 @@ Page({
       assistant: t('nav.assistant'),
       scheduler: t('nav.scheduler'),
       settings: t('nav.settings'),
+      resumes: t('resume.home'),
     },
     pendingQueue: [] as MpPendingCard[],
     turns: [] as MpTurn[],

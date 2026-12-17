@@ -108,8 +108,10 @@ func WireWithDeps(cfg *config.Config, dbStore *database.Store, sessions *redisst
 			jobs = catalog
 		}
 	}
+	resumes := career.NewResumes(dbStore, fileSvc)
 	toolRuntime := toolhub.NewRuntime(dbStore, jobs, bridgeSvc, bridgeSvc.TicketGuard()).
 		WithSandbox(sb, fileSvc).
+		WithResumes(resumes).
 		WithMCPHub(mcpSvc)
 	agentStore := agent.NewStore(dbStore, fl)
 	agentSvc := agent.NewService(agentStore, eng, gwSvc, billSvc, toolRuntime, fileSvc)
@@ -150,6 +152,7 @@ func WireWithDeps(cfg *config.Config, dbStore *database.Store, sessions *redisst
 	opAuditMW := c.Audit.OperationAuditMiddleware()
 	apiV1 := r.Group("/api/v1", authMW, opAuditMW)
 	registerWorkspaceRoutes(apiV1, c)
+	registerCareerRoutes(apiV1, c, &career.ResumeHandler{Access: acc, Service: resumes})
 	registerAdminRoutes(r.Group("/api/v1/admin", authMW, opAuditMW), c)
 
 	// Single-point deployment mode gate:

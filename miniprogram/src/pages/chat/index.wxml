@@ -84,6 +84,7 @@
       <view wx:for="{{history}}" wx:key="id" data-id="{{item.id}}" bindtap="onOpenSession"
         class="drawer-item drawer-session {{sessionId === item.id ? 'is-primary' : ''}}">{{item.pinned ? '↑ ' : ''}}{{item.title}}</view>
       <view class="drawer-divider"></view>
+      <view class="drawer-item" data-url="/pages/resumes/index" bindtap="onNavPage">{{navLabels.resumes}}</view>
       <view class="drawer-item" data-url="/pages/settings/index" bindtap="onNavPage">{{navLabels.settings}}</view>
     </scroll-view>
   </t-drawer>

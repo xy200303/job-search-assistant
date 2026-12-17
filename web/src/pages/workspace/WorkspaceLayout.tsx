@@ -1,16 +1,14 @@
 import {
-  ApiOutlined,
   BellOutlined,
+  CompassOutlined,
+  FileSearchOutlined,
+  FileTextOutlined,
+  AudioOutlined,
   ClockCircleOutlined,
   DeleteOutlined,
   DesktopOutlined,
   DownloadOutlined,
-  EditOutlined,
   EllipsisOutlined,
-  FolderAddOutlined,
-  FolderOpenOutlined,
-  FolderOutlined,
-  LaptopOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -33,15 +31,12 @@ import {
   Badge,
   Breadcrumb,
   Button,
-  Collapse,
   Dropdown,
   Empty,
   Flex,
-  Form,
   Input,
   Layout,
   Menu,
-  Modal,
   Popover,
   Space,
   Tabs,
@@ -56,15 +51,12 @@ import { type EventInboxItemDTO, hubApi } from '@/api/hubApi';
 import { AetherLogo } from '@/components/common/AetherLogo';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { FilePreviewPane } from '@/components/common/FilePreviewPane';
-import { pickBrowserLocalFolder } from '@/components/common/pickLocalFolder';
 import {
   type SettingsTabKey,
   WorkspaceSettingsModal,
 } from '@/components/common/WorkspaceSettingsModal';
 import { AssistantModule } from '@/pages/workspace/modules/AssistantModule';
 import { ChatStage, type ChatViewTab } from '@/pages/workspace/modules/ChatStage';
-import { ConnectorsModule } from '@/pages/workspace/modules/ConnectorsModule';
-import { DossierModule } from '@/pages/workspace/modules/DossierModule';
 import { SchedulerModule } from '@/pages/workspace/modules/SchedulerModule';
 import { filterAuthorizedMenuTree, flattenAuthorizedLeafPaths } from '@/router/adminMenus';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -72,11 +64,6 @@ import { DEFAULT_PROJECT_ID, useChatStore, type WorkspaceModule } from '@/stores
 import { L } from '@/types/domain';
 
 const { Sider, Content } = Layout;
-
-interface GroupFormValues {
-  name: string;
-  localMountPath?: string;
-}
 
 export default function WorkspaceLayout() {
   const { t } = useTranslation();
@@ -96,38 +83,14 @@ export default function WorkspaceLayout() {
   const activeModule = useChatStore((s) => s.activeModule);
   const setActiveModule = useChatStore((s) => s.setActiveModule);
   const sessions = useChatStore((s) => s.sessions);
-  const projects = useChatStore((s) => s.projects);
-  const selectedProjectId = useChatStore((s) => s.selectedProjectId);
   const setSelectedProjectId = useChatStore((s) => s.setSelectedProjectId);
   const activeSessionId = useChatStore((s) => s.activeSessionId);
   const selectSession = useChatStore((s) => s.selectSession);
   const togglePinSession = useChatStore((s) => s.togglePinSession);
   const deleteSession = useChatStore((s) => s.deleteSession);
-  const groupModalOpen = useChatStore((s) => s.groupModalOpen);
-  const editingGroupId = useChatStore((s) => s.editingGroupId);
-  const openNewGroupModal = useChatStore((s) => s.openNewGroupModal);
-  const openEditGroupModal = useChatStore((s) => s.openEditGroupModal);
-  const closeGroupModal = useChatStore((s) => s.closeGroupModal);
-  const createProject = useChatStore((s) => s.createProject);
-  const updateProject = useChatStore((s) => s.updateProject);
   const pcBridgeOnline = useChatStore((s) => s.pcBridgeOnline);
   const togglePcBridge = useChatStore((s) => s.togglePcBridge);
-  const connectors = useChatStore((s) => s.connectors);
   const refreshSessionsAndDossiers = useChatStore((s) => s.refreshSessionsAndDossiers);
-
-  const enabledConnectorCount = useMemo(
-    () => connectors.filter((c) => c.enabled).length,
-    [connectors],
-  );
-  const expiredConnectorCount = useMemo(
-    () =>
-      accessToken
-        ? connectors.filter(
-            (c) => c.enabled && c.userAuthMode !== 'none' && c.myCredential?.status === 'expired',
-          ).length
-        : 0,
-    [accessToken, connectors],
-  );
 
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && window.innerWidth <= 768) return true;
@@ -139,7 +102,6 @@ export default function WorkspaceLayout() {
   });
   const [pendingDeleteSessionId, setPendingDeleteSessionId] = useState<string | null>(null);
   const [activeViewTab, setActiveViewTab] = useState<ChatViewTab>('chat');
-  const [expandedKeys, setExpandedKeys] = useState<string[]>(() => projects.map((p) => p.id));
   const [searchOpen, setSearchOpen] = useState(false);
   const [wsKeyword, setWsKeyword] = useState('');
   const [accountPopoverOpen, setAccountPopoverOpen] = useState(false);
@@ -148,7 +110,6 @@ export default function WorkspaceLayout() {
   const [inboxLoading, setInboxLoading] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTabKey>('account');
-  const [projForm] = Form.useForm<GroupFormValues>();
 
   const loadInbox = useCallback(() => {
     if (!accessToken) {
@@ -196,39 +157,6 @@ export default function WorkspaceLayout() {
     setActiveViewTab('chat');
   }, [activeSessionId, activeModule]);
 
-  useEffect(() => {
-    setExpandedKeys((prev) => {
-      const set = new Set(prev);
-      let added = false;
-      for (const p of projects) {
-        if (!set.has(p.id)) {
-          set.add(p.id);
-          added = true;
-        }
-      }
-      return added ? Array.from(set) : prev;
-    });
-  }, [projects]);
-
-  // Sync Group Modal form values when opening in Create vs Edit mode
-  useEffect(() => {
-    if (!groupModalOpen) return;
-    if (editingGroupId) {
-      const target = projects.find((p) => p.id === editingGroupId);
-      if (target) {
-        projForm.setFieldsValue({
-          name: L(locale, target.name),
-          localMountPath: target.localMountPath ?? '',
-        });
-      }
-    } else {
-      projForm.setFieldsValue({
-        name: '',
-        localMountPath: '',
-      });
-    }
-  }, [editingGroupId, groupModalOpen, locale, projForm, projects]);
-
   const guardAction = (fn: () => void) => {
     if (!accessToken) {
       openLoginModal();
@@ -237,21 +165,7 @@ export default function WorkspaceLayout() {
     fn();
   };
 
-  const handleBrowseLocalFolderInModal = async () => {
-    const picked = await pickBrowserLocalFolder();
-    if (!picked) return;
-    projForm.setFieldValue('localMountPath', picked.displayPath);
-    const currentName = String(projForm.getFieldValue('name') ?? '').trim();
-    if (!currentName) {
-      projForm.setFieldValue('name', picked.folderName);
-    }
-  };
-
   const activeSession = accessToken ? sessions.find((s) => s.id === activeSessionId) ?? null : null;
-  const activeProject = activeSession?.projectId
-    ? projects.find((p) => p.id === activeSession.projectId) ?? null
-    : projects.find((p) => p.id === selectedProjectId) ?? projects.find((p) => p.isDefault) ?? null;
-
   const { traceCount, artifactCount } = useMemo(() => {
     if (!activeSession) return { traceCount: 0, artifactCount: 0 };
     let traces = 0;
@@ -279,132 +193,67 @@ export default function WorkspaceLayout() {
 
   const moduleLabelMap: Record<Exclude<WorkspaceModule, 'projects'>, string> = {
     assistant: t('workspace.assistant'),
-    connectors: t('workspace.connectors'),
     scheduler: t('workspace.scheduler'),
-    dossier: t('workspace.dossier'),
   };
 
-  const handleStartNewChat = useCallback(
-    (projId?: string) => {
-      if (!accessToken) {
-        openLoginModal();
-        return;
-      }
-      const targetPid =
-        projId ||
-        (selectedProjectId && projects.some((p) => p.id === selectedProjectId)
-          ? selectedProjectId
-          : DEFAULT_PROJECT_ID);
-      setExpandedKeys((prev) => (prev.includes(targetPid) ? prev : [...prev, targetPid]));
-      setSelectedProjectId(targetPid);
-      selectSession(null);
-    },
-    [accessToken, openLoginModal, projects, selectSession, selectedProjectId, setSelectedProjectId],
-  );
+  const [inputVal, setInputVal] = useState('');
+  const isStreaming = useChatStore((state) => state.isStreaming);
+  const actions = [
+    { key: 'analyze', icon: <FileSearchOutlined />, label: t('workspace.analyzeJob'), prompt: t('workspace.analyzeJobPrompt') },
+    { key: 'jobs', icon: <SearchOutlined />, label: t('workspace.prompt1Title'), prompt: t('workspace.prompt1Desc') },
+    { key: 'resume', icon: <FileTextOutlined />, label: t('workspace.improveResume'), prompt: t('workspace.improveResumePrompt') },
+    { key: 'explore', icon: <CompassOutlined />, label: t('workspace.exploreCareers'), prompt: t('workspace.prompt3Desc') },
+    { key: 'interview', icon: <AudioOutlined />, label: t('workspace.prompt4Title'), prompt: t('workspace.prompt4Desc') },
+  ];
+  const closeMobileSidebar = () => {
+    if (window.innerWidth <= 768) setCollapsed(true);
+  };
 
-  // WorkBuddy-style Groups (tight 6px icon-text gap + flush-aligned child session titles)
-  const folderCollapseItems = useMemo(() => {
-    const q = wsKeyword.trim().toLowerCase();
-    return projects
-      .map((proj) => {
-        const allChildren = sessions.filter((s) => s.projectId === proj.id);
-        const projMatches = !q || L(locale, proj.name).toLowerCase().includes(q);
-        const childSessions = q && !projMatches
-          ? allChildren.filter((s) => L(locale, s.title).toLowerCase().includes(q))
-          : allChildren;
-        if (q && !projMatches && childSessions.length === 0) return null;
+  const handleStartNewChat = (prompt = '') => guardAction(() => {
+    setSelectedProjectId(DEFAULT_PROJECT_ID);
+    selectSession(null);
+    setActiveViewTab('chat');
+    setInputVal((value) => {
+      const previous = actions.find((action) => value === action.prompt || value.startsWith(action.prompt + '\n'));
+      const draft = previous ? value.slice(previous.prompt.length).trimStart() : value;
+      return [prompt, draft].filter(Boolean).join('\n');
+    });
+    setWsKeyword('');
+    setSearchOpen(false);
+    closeMobileSidebar();
+  });
 
-        const isDraftHere = activeModule === 'projects' && !activeSessionId && selectedProjectId === proj.id;
-        const draftMenuItems = isDraftHere
-          ? [{ key: `__draft_${proj.id}`, label: t('workspace.newChat') }]
-          : [];
+  const openSession = (id: string) => {
+    selectSession(id);
+    if (actions.some(({ prompt }) => inputVal === prompt)) setInputVal('');
+    setActiveViewTab('chat');
+    closeMobileSidebar();
+  };
 
-        const sessionMenuItems = [
-          ...draftMenuItems,
-          ...childSessions.map((sess) => ({
-            key: sess.id,
-            label: (
-              <Flex align="center" justify="space-between" gap={6}>
-                <Flex align="center" gap={5} style={{ flex: 1, minWidth: 0 }}>
-                  {sess.sourceKind === 'event' && (
-                    <Tooltip title={t('dossierPage.sourceEvent')}>
-                      <ThunderboltOutlined
-                        style={{ fontSize: 11.5, color: 'var(--ant-color-warning)', flexShrink: 0 }}
-                      />
-                    </Tooltip>
-                  )}
-                  {sess.sourceKind === 'scheduler' && (
-                    <Tooltip title={t('dossierPage.sourceScheduler')}>
-                      <ClockCircleOutlined
-                        style={{ fontSize: 11.5, color: 'var(--ant-color-primary)', flexShrink: 0 }}
-                      />
-                    </Tooltip>
-                  )}
-                  <span
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {L(locale, sess.title)}
-                  </span>
-                </Flex>
-                <span className="dsh-sess-meta" style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>
-                  {sess.pinned ? (
-                    <PushpinFilled style={{ fontSize: 10, color: 'var(--ant-color-text-tertiary)' }} />
-                  ) : (
-                    <Typography.Text type="secondary" className="tabular-nums" style={{ fontSize: 11 }}>
-                      {sess.updatedAt.split(' ')[0]}
-                    </Typography.Text>
-                  )}
-                </span>
-                <Dropdown
-                  trigger={['click']}
-                  menu={{
-                    items: [
-                      {
-                        key: 'pin',
-                        icon: <PushpinOutlined />,
-                        label: sess.pinned ? t('workspace.unpinSession') : t('workspace.pinSession'),
-                        onClick: (info) => {
-                          info.domEvent.stopPropagation();
-                          togglePinSession(sess.id);
-                        },
-                      },
-                      {
-                        key: 'delete',
-                        danger: true,
-                        icon: <DeleteOutlined />,
-                        label: t('workspace.deleteSession'),
-                        onClick: (info) => {
-                          info.domEvent.stopPropagation();
-                          setPendingDeleteSessionId(sess.id);
-                        },
-                      },
-                    ],
-                  }}
-                >
-                  <button
-                    type="button"
-                    className="dsh-sess-more"
-                    aria-label={t('workspace.moreActions')}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <EllipsisOutlined style={{ fontSize: 13 }} />
-                  </button>
-                </Dropdown>
-              </Flex>
-            ),
-          })),
-        ];
-
-        return {
-          key: proj.id,
-          label: (
-            <Flex align="center" gap={5} style={{ minWidth: 0 }}>
+  const sessionMenuItems = useMemo(() => {
+    const query = wsKeyword.trim().toLowerCase();
+    return sessions
+      .filter((sess) => L(locale, sess.title).toLowerCase().includes(query))
+      .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)))
+      .map((sess) => ({
+        key: sess.id,
+        label: (
+          <Flex align="center" justify="space-between" gap={6}>
+            <Flex align="center" gap={5} style={{ flex: 1, minWidth: 0 }}>
+              {sess.sourceKind === 'event' && (
+                <Tooltip title={t('dossierPage.sourceEvent')}>
+                  <ThunderboltOutlined
+                    style={{ fontSize: 11.5, color: 'var(--ant-color-warning)', flexShrink: 0 }}
+                  />
+                </Tooltip>
+              )}
+              {sess.sourceKind === 'scheduler' && (
+                <Tooltip title={t('dossierPage.sourceScheduler')}>
+                  <ClockCircleOutlined
+                    style={{ fontSize: 11.5, color: 'var(--ant-color-primary)', flexShrink: 0 }}
+                  />
+                </Tooltip>
+              )}
               <span
                 style={{
                   flex: 1,
@@ -412,115 +261,59 @@ export default function WorkspaceLayout() {
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                   whiteSpace: 'nowrap',
-                  fontWeight: 500,
-                  fontSize: 13.5,
                 }}
               >
-                {L(locale, proj.name)}
+                {L(locale, sess.title)}
               </span>
-              {proj.localMountPath && (
-                <Tooltip title={`${t('workspace.localMountedBadge')}: ${proj.localMountPath}`}>
-                  <LaptopOutlined style={{ fontSize: 11.5, color: 'var(--ant-color-primary)', flexShrink: 0 }} />
-                </Tooltip>
-              )}
             </Flex>
-          ),
-          extra: (
-            <Flex align="center" gap={2} className="dsh-ws-actions" onClick={(e) => e.stopPropagation()}>
-              {!proj.isDefault && (
-                <Dropdown
-                  trigger={['click']}
-                  menu={{
-                    items: [
-                      {
-                        key: 'edit',
-                        icon: <EditOutlined />,
-                        label: t('workspace.editWorkspaceMenu'),
-                        onClick: () => {
-                          if (!accessToken) {
-                            openLoginModal();
-                            return;
-                          }
-                          openEditGroupModal(proj.id);
-                        },
-                      },
-                    ],
-                  }}
-                >
-                  <Button
-                    type="text"
-                    size="small"
-                    title={t('workspace.moreActions')}
-                    aria-label={t('workspace.moreActions')}
-                    icon={<EllipsisOutlined style={{ fontSize: 14 }} />}
-                    style={{ width: 22, height: 22, minWidth: 22, padding: 0 }}
-                  />
-                </Dropdown>
+            <span className="dsh-sess-meta" style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>
+              {sess.pinned ? (
+                <PushpinFilled style={{ fontSize: 10, color: 'var(--ant-color-text-tertiary)' }} />
+              ) : (
+                <Typography.Text type="secondary" className="tabular-nums" style={{ fontSize: 11 }}>
+                  {sess.updatedAt.split(' ')[0]}
+                </Typography.Text>
               )}
-
-              <Tooltip title={t('workspace.newChatInProject')}>
-                <Button
-                  type="text"
-                  size="small"
-                  aria-label={t('workspace.newChatInProject')}
-                  icon={<PlusCircleOutlined style={{ fontSize: 12.5 }} />}
-                  style={{ width: 22, height: 22, minWidth: 22, padding: 0 }}
-                  onClick={() => handleStartNewChat(proj.id)}
-                />
-              </Tooltip>
-            </Flex>
-          ),
-          children:
-            sessionMenuItems.length === 0 ? (
-              <Typography.Text
-                type="secondary"
-                style={{ fontSize: 12, padding: '4px 8px 4px 29px', display: 'block' }}
+            </span>
+            <Dropdown
+              trigger={['click']}
+              menu={{
+                items: [
+                  {
+                    key: 'pin',
+                    icon: <PushpinOutlined />,
+                    label: sess.pinned ? t('workspace.unpinSession') : t('workspace.pinSession'),
+                    onClick: (info) => {
+                      info.domEvent.stopPropagation();
+                      togglePinSession(sess.id);
+                    },
+                  },
+                  {
+                    key: 'delete',
+                    danger: true,
+                    icon: <DeleteOutlined />,
+                    label: t('workspace.deleteSession'),
+                    onClick: (info) => {
+                      info.domEvent.stopPropagation();
+                      setPendingDeleteSessionId(sess.id);
+                    },
+                  },
+                ],
+              }}
+            >
+              <button
+                type="button"
+                className="dsh-sess-more"
+                aria-label={t('workspace.moreActions')}
+                onClick={(e) => e.stopPropagation()}
               >
-                {t('workspace.emptyFolderSessions')}
-              </Typography.Text>
-            ) : (
-              <Menu
-                mode="inline"
-                className="dsh-folder-sessions"
-                selectedKeys={
-                  activeModule === 'projects'
-                    ? activeSessionId
-                      ? [activeSessionId]
-                      : isDraftHere
-                        ? [`__draft_${proj.id}`]
-                        : []
-                    : []
-                }
-                onClick={({ key }) => {
-                  const k = String(key);
-                  if (k.startsWith('__draft_')) {
-                    selectSession(null);
-                  } else {
-                    selectSession(k);
-                  }
-                }}
-                items={sessionMenuItems}
-              />
-            ),
-        };
-      })
-      .filter((item): item is NonNullable<typeof item> => item !== null);
-  }, [
-    accessToken,
-    activeModule,
-    activeSessionId,
-    handleStartNewChat,
-    locale,
-    openEditGroupModal,
-    openLoginModal,
-    projects,
-    selectSession,
-    selectedProjectId,
-    sessions,
-    t,
-    togglePinSession,
-    wsKeyword,
-  ]);
+                <EllipsisOutlined style={{ fontSize: 13 }} />
+              </button>
+            </Dropdown>
+          </Flex>
+        ),
+      }));
+  }, [locale, sessions, t, togglePinSession, wsKeyword]);
 
   return (
     <Layout style={{ height: '100vh', overflow: 'hidden' }}>
@@ -544,7 +337,7 @@ export default function WorkspaceLayout() {
         }}
       >
         <Flex vertical justify="space-between" style={{ height: '100%', padding: '12px 10px 10px' }}>
-          <div style={{ minHeight: 0, display: 'flex', flexDirection: 'column', flex: 1 }}>
+          <div className="dsh-sidebar-body">
             {/* Top Brand Row */}
             <Flex
               align="center"
@@ -596,12 +389,25 @@ export default function WorkspaceLayout() {
               )}
             </div>
 
-            {/* Core Modules Menu */}
+            <Menu
+              className="dsh-career-actions"
+              mode="inline"
+              inlineCollapsed={collapsed}
+              selectable={false}
+              items={actions.map(({ key, icon, label, prompt }) => ({
+                key, icon, label, disabled: isStreaming,
+                onClick: () => handleStartNewChat(prompt),
+              }))}
+            />
+
             <Menu
               mode="inline"
               inlineCollapsed={collapsed}
               selectedKeys={activeModule === 'projects' ? [] : [activeModule]}
-              onClick={({ key }) => guardAction(() => setActiveModule(key as WorkspaceModule))}
+              onClick={({ key }) => guardAction(() => {
+                setActiveModule(key as WorkspaceModule);
+                closeMobileSidebar();
+              })}
               style={{ borderInlineEnd: 'none' }}
               items={[
                 {
@@ -619,72 +425,32 @@ export default function WorkspaceLayout() {
                   ),
                 },
                 {
-                  key: 'connectors',
-                  icon:
-                    collapsed && expiredConnectorCount > 0 ? (
-                      <Badge dot offset={[2, 0]} color="var(--ant-color-warning)">
-                        <ApiOutlined />
-                      </Badge>
-                    ) : (
-                      <ApiOutlined />
-                    ),
-                  label: (
-                    <Flex align="center" justify="space-between">
-                      <span>{t('workspace.connectors')}</span>
-                      {!collapsed && (
-                        <Space size={5}>
-                          {expiredConnectorCount > 0 && (
-                            <Tooltip title={t('connectorsPage.boundExpired')}>
-                              <Badge status="warning" />
-                            </Tooltip>
-                          )}
-                          <Typography.Text type="secondary" className="tabular-nums" style={{ fontSize: 11.5 }}>
-                            {enabledConnectorCount}
-                          </Typography.Text>
-                        </Space>
-                      )}
-                    </Flex>
-                  ),
-                },
-                {
                   key: 'scheduler',
                   icon: <ClockCircleOutlined />,
                   label: t('workspace.scheduler'),
                 },
-                {
-                  key: 'dossier',
-                  icon: <FolderOpenOutlined />,
-                  label: t('workspace.dossier'),
-                },
               ]}
             />
 
-            {/* Groups Section (分组 + 🔍 + 📁+) */}
+            {/* Session history */}
             {!collapsed && accessToken && (
-              <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', marginTop: 14 }}>
+              <div className="dsh-sidebar-history">
                 <Flex align="center" justify="space-between" style={{ paddingInline: 8, marginBottom: 4 }}>
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    {t('workspace.projectFoldersTitle')}
+                    {t('workspace.historyTitle')}
                   </Typography.Text>
                   <Space size={2}>
-                    <Tooltip title={t('workspace.searchWorkspaces')}>
+                    <Tooltip title={t('workspace.searchSessions')}>
                       <Button
                         type="text"
                         size="small"
-                        aria-label={t('workspace.searchWorkspaces')}
+                        aria-label={t('workspace.searchSessions')}
                         icon={<SearchOutlined style={{ fontSize: 12.5 }} />}
                         style={{ width: 24, height: 24, minWidth: 24, padding: 0 }}
-                        onClick={() => setSearchOpen((o) => !o)}
-                      />
-                    </Tooltip>
-                    <Tooltip title={t('workspace.newProject')}>
-                      <Button
-                        type="text"
-                        size="small"
-                        aria-label={t('workspace.newProject')}
-                        icon={<FolderAddOutlined style={{ fontSize: 13 }} />}
-                        style={{ width: 24, height: 24, minWidth: 24, padding: 0 }}
-                        onClick={() => guardAction(openNewGroupModal)}
+                        onClick={() => {
+                          setWsKeyword('');
+                          setSearchOpen(!searchOpen);
+                        }}
                       />
                     </Tooltip>
                   </Space>
@@ -694,29 +460,32 @@ export default function WorkspaceLayout() {
                   <div style={{ padding: '0 6px 6px' }}>
                     <Input
                       size="small"
+                      autoFocus
                       allowClear
                       value={wsKeyword}
                       onChange={(e) => setWsKeyword(e.target.value)}
-                      placeholder={t('workspace.searchWorkspaces')}
+                      onPressEnter={() => {
+                        if (sessionMenuItems.length !== 1) return;
+                        openSession(sessionMenuItems[0].key);
+                      }}
+                      placeholder={t('workspace.searchSessions')}
                     />
                   </div>
                 )}
 
-                <Collapse
-                  ghost
-                  size="small"
-                  className="dsh-folder-collapse"
-                  activeKey={expandedKeys}
-                  onChange={(keys) => setExpandedKeys(Array.isArray(keys) ? keys : [keys])}
-                  expandIcon={({ isActive }) =>
-                    isActive ? (
-                      <FolderOpenOutlined style={{ color: 'var(--ant-color-primary)' }} />
-                    ) : (
-                      <FolderOutlined />
-                    )
-                  }
-                  items={folderCollapseItems}
-                />
+                {sessionMenuItems.length ? (
+                  <Menu
+                    mode="inline"
+                    className="dsh-session-list"
+                    selectedKeys={activeModule === 'projects' && activeSessionId ? [activeSessionId] : []}
+                    items={sessionMenuItems}
+                    onClick={({ key }) => openSession(key)}
+                  />
+                ) : (
+                  <Typography.Text type="secondary" className="dsh-session-empty">
+                    {t(wsKeyword.trim() ? 'workspace.noMatchingSessions' : 'workspace.emptyFolderSessions')}
+                  </Typography.Text>
+                )}
               </div>
             )}
           </div>
@@ -865,12 +634,7 @@ export default function WorkspaceLayout() {
             <Flex align="center" justify="space-between" gap={12} style={{ minHeight: 30 }}>
               <div style={{ minWidth: 0 }}>
                 {activeModule === 'projects' && activeSession ? (
-                  <Breadcrumb
-                    items={[
-                      { title: activeProject ? L(locale, activeProject.name) : t('app.name') },
-                      { title: L(locale, activeSession.title) },
-                    ]}
-                  />
+                  <Typography.Text strong ellipsis>{L(locale, activeSession.title)}</Typography.Text>
                 ) : activeModule !== 'projects' ? (
                   <Breadcrumb
                     items={[
@@ -1078,60 +842,13 @@ export default function WorkspaceLayout() {
             }}
           >
             {activeModule === 'assistant' && <AssistantModule />}
-            {activeModule === 'connectors' && <ConnectorsModule />}
             {activeModule === 'scheduler' && <SchedulerModule />}
-            {activeModule === 'dossier' && <DossierModule />}
-            {activeModule === 'projects' && <ChatStage activeViewTab={activeViewTab} />}
+            {activeModule === 'projects' && <ChatStage activeViewTab={activeViewTab} inputVal={inputVal} setInputVal={setInputVal} />}
           </main>
         </div>
 
         <FilePreviewPane />
       </Content>
-
-      {/* Zero-Cognitive-Load Group Create / Edit Modal (Cloud Sandbox Auto-Workspace + Optional Native Folder Picker) */}
-      <Modal
-        open={groupModalOpen}
-        centered
-        title={editingGroupId ? t('workspace.editProjectModalTitle') : t('workspace.newProjectModalTitle')}
-        onCancel={closeGroupModal}
-        okText={editingGroupId ? t('common.save') : t('workspace.createAndChatBtn')}
-        cancelText={t('common.cancel')}
-        onOk={() => projForm.submit()}
-      >
-        <Form<GroupFormValues>
-          form={projForm}
-          layout="vertical"
-          onFinish={(vals) => {
-            if (editingGroupId) {
-              updateProject(editingGroupId, vals.name, vals.localMountPath);
-            } else {
-              createProject(vals.name, vals.localMountPath);
-            }
-            projForm.resetFields();
-            closeGroupModal();
-            void message.success(t('common.savedSuccess'));
-          }}
-        >
-          <Form.Item name="name" label={t('workspace.projectName')} rules={[{ required: true }]}>
-            <Input placeholder={t('workspace.projectNamePlaceholder')} />
-          </Form.Item>
-
-          <Form.Item
-            style={{ marginBottom: 0 }}
-            label={t('workspace.localMountPathLabel')}
-            extra={t('workspace.workspaceModeCloud')}
-          >
-            <Space.Compact style={{ width: '100%' }}>
-              <Form.Item name="localMountPath" noStyle>
-                <Input allowClear spellCheck={false} placeholder={t('workspace.localMountPlaceholder')} />
-              </Form.Item>
-              <Button icon={<FolderOpenOutlined />} onClick={() => void handleBrowseLocalFolderInModal()}>
-                {t('workspace.workspaceModeLocal')}
-              </Button>
-            </Space.Compact>
-          </Form.Item>
-        </Form>
-      </Modal>
 
       <ConfirmModal
         open={Boolean(pendingDeleteSessionId)}

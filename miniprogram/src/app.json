@@ -5,7 +5,6 @@
     "pages/assistant/index",
     "pages/connectors/index",
     "pages/scheduler/index",
-    "pages/dossier/index",
     "pages/settings/index"
   ],
   "window": {

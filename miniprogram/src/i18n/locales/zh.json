@@ -36,7 +36,19 @@
     "otherInput": "其他补充...",
     "uploadResume": "上传简历",
     "uploadLocalFiles": "上传普通文件",
-    "resumePrompt": "请解析所附简历，生成一份结构化简历草稿供我核对。"
+    "resumePrompt": "请解析所附简历，生成一份结构化简历草稿供我核对。",
+    "analyzeJob": "岗位分析",
+    "analyzeJobPrompt": "请分析这份招聘要求，区分必备条件和加分项，并指出简历中值得突出哪些经历。",
+    "improveResume": "简历优化",
+    "improveResumePrompt": "请帮我优化简历，指出需要补充的细节，保留真实经历。",
+    "exploreCareers": "职业探索",
+    "historyTitle": "历史会话",
+    "emptyFolderSessions": "暂无会话",
+    "prompt1Title": "找岗位",
+    "prompt1Desc": "帮我查找合适的岗位，先问我目标职位和城市。",
+    "prompt3Desc": "根据我的技能匹配职业，看看还有哪些相近的方向。",
+    "prompt4Title": "模拟面试",
+    "prompt4Desc": "围绕我的目标岗位进行模拟面试，每次问一道题。"
   },
   "assistant": {
     "title": "微信助理通道",

@@ -87,6 +87,7 @@ desktop/, app/           原工程基线，当前阶段只读
 
 ## 8. 工程与提交
 
+- 每次完成一轮修改后，默认执行相应检查、提交本轮改动、推送并部署到生产环境，随后核对线上版本和服务健康状态。用户另有要求时以当次要求为准。分别说明 Web、后端部署和微信小程序发布结果。
 - 提交前按改动范围运行检查：后端 `go test ./...`、`go vet ./...`、`go build ./cmd/server`；Web `npm run typecheck`、`npm run lint`、`npm run build`、`npm run check:i18n`；小程序 `npm run check:i18n`、`npm run test`、`npm run lint`、`npm run typecheck`；分析服务运行其测试。
 - 不在代码中硬编码密钥、学生真实简历和本机绝对路径。测试使用脱敏样例。
 - 数据库迁移只能向前追加，禁止修改已发布迁移，除非在开发环境明确重建并记录原因。

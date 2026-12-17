@@ -66,20 +66,25 @@
     <text class="chat-disclaimer">{{disclaimer}}</text>
   </view>
 
-  <!-- Left Navigation Drawer (Aligned 5 Modules) -->
+  <!-- Workspace navigation -->
   <t-drawer
     visible="{{drawerVisible}}"
     placement="left"
     bind:close="onCloseDrawer"
   >
-    <view class="drawer-panel">
+    <scroll-view scroll-y class="drawer-panel">
       <view class="drawer-item is-primary" bindtap="onNewChat">{{navLabels.newChat}}</view>
+      <view wx:for="{{actions}}" wx:key="label" class="drawer-item" data-index="{{index}}" bindtap="onScenario">{{item.label}}</view>
+      <view class="drawer-divider"></view>
       <view class="drawer-item" data-url="/pages/assistant/index" bindtap="onNavPage">{{navLabels.assistant}}</view>
-      <view class="drawer-item" data-url="/pages/connectors/index" bindtap="onNavPage">{{navLabels.connectors}}</view>
       <view class="drawer-item" data-url="/pages/scheduler/index" bindtap="onNavPage">{{navLabels.scheduler}}</view>
-      <view class="drawer-item" data-url="/pages/dossier/index" bindtap="onNavPage">{{navLabels.dossier}}</view>
+      <view class="drawer-divider"></view>
+      <view class="drawer-history-title">{{historyTitle}}</view>
+      <view wx:if="{{historyStatus}}" class="drawer-history-title">{{historyStatus}}</view>
+      <view wx:for="{{history}}" wx:key="id" data-id="{{item.id}}" bindtap="onOpenSession"
+        class="drawer-item drawer-session {{sessionId === item.id ? 'is-primary' : ''}}">{{item.pinned ? '↑ ' : ''}}{{item.title}}</view>
       <view class="drawer-divider"></view>
       <view class="drawer-item" data-url="/pages/settings/index" bindtap="onNavPage">{{navLabels.settings}}</view>
-    </view>
+    </scroll-view>
   </t-drawer>
 </view>

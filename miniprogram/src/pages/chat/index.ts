@@ -14,11 +14,51 @@ interface MpTurn {
   }[];
 }
 
+interface HistorySession {
+  id: string;
+  title: string;
+  pinned: boolean;
+  messages: Array<{
+    id: string;
+    role: MpTurn['role'];
+    items: Array<{
+      type: string;
+      text?: string;
+      files?: Array<{ name: string; signed_url?: string }>;
+    }>;
+  }>;
+}
+
+function historyTurns(session: HistorySession): MpTurn[] {
+  return session.messages.map(({ id, role, items }) => ({
+    id, role,
+    markdown: items.flatMap(item => {
+      if (item.type === 'input_text' || item.type === 'output_text') return [item.text || ''];
+      if (item.type === 'attachments') return (item.files || []).map(file => file.name);
+      return [];
+    }).join('\n'),
+    files: items.flatMap(item => item.type === 'deliverables'
+      ? (item.files || []).flatMap(file => file.signed_url ? [{name: file.name, signedPath: file.signed_url}] : [])
+      : []),
+  }));
+}
+
 let deltaBuffer = '';
 let batchTimer: number | null = null;
 
 Page({
+  sessions: [] as HistorySession[],
   data: {
+    history: [] as Array<{id: string; title: string; pinned: boolean}>,
+    historyTitle: t('chat.historyTitle'),
+    historyStatus: '',
+    actions: [
+      {label: t('chat.analyzeJob'), prompt: t('chat.analyzeJobPrompt')},
+      {label: t('chat.prompt1Title'), prompt: t('chat.prompt1Desc')},
+      {label: t('chat.improveResume'), prompt: t('chat.improveResumePrompt')},
+      {label: t('chat.exploreCareers'), prompt: t('chat.prompt3Desc')},
+      {label: t('chat.prompt4Title'), prompt: t('chat.prompt4Desc')},
+    ],
     themeClass: '',
     drawerVisible: false,
     sessionId: '',
@@ -34,9 +74,7 @@ Page({
     navLabels: {
       newChat: t('nav.newChat'),
       assistant: t('nav.assistant'),
-      connectors: t('nav.connectors'),
       scheduler: t('nav.scheduler'),
-      dossier: t('nav.dossier'),
       settings: t('nav.settings'),
     },
     pendingQueue: [] as MpPendingCard[],
@@ -49,8 +87,45 @@ Page({
     });
   },
 
-  onOpenDrawer() {
-    this.setData({ drawerVisible: true });
+  async onOpenDrawer() {
+    const auth = getMpAuth();
+    this.sessions = [];
+    this.setData({ drawerVisible: true, history: [], historyStatus: auth ? '…' : '' });
+    if (!auth) return;
+    try {
+      const sessions = await mpRequest<HistorySession[]>('/api/v1/sessions', {token: auth.token, tenantId: auth.tenantId});
+      if (getMpAuth()?.token !== auth.token || !this.data.drawerVisible) return;
+      this.sessions = sessions;
+      this.setData({
+        history: sessions.map(({id, title, pinned}) => ({id, title, pinned})),
+        historyStatus: sessions.length ? '' : t('chat.emptyFolderSessions'),
+      });
+    } catch {
+      this.setData({historyStatus: t('err.network')});
+    }
+  },
+
+  onOpenSession(event: WechatMiniprogram.TouchEvent) {
+    if (this.data.isStreaming || this.data.uploading) return;
+    const session = this.sessions.find(item => item.id === event.currentTarget.dataset.id);
+    if (!session) return;
+    this.setData({
+      drawerVisible: false, sessionId: session.id, turns: historyTurns(session),
+      pendingQueue: [], inputValue: '', attachment: null,
+    });
+  },
+
+  onScenario(event: WechatMiniprogram.TouchEvent) {
+    if (this.data.isStreaming || this.data.uploading) return;
+    const action = this.data.actions[Number(event.currentTarget.dataset.index)];
+    if (!action) return;
+    const value = this.data.inputValue;
+    const last = this.data.actions.find(item => value === item.prompt || value.startsWith(item.prompt + '\n'));
+    const draft = last ? value.slice(last.prompt.length).trimStart() : value;
+    this.setData({
+      drawerVisible: false, sessionId: '', turns: [], pendingQueue: [],
+      inputValue: [action.prompt, draft].filter(Boolean).join('\n'),
+    });
   },
 
   onCloseDrawer() {

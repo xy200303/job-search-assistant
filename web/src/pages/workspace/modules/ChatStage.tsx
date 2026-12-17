@@ -15,7 +15,6 @@ import {
   FileTextOutlined,
   FolderOpenOutlined,
   FundProjectionScreenOutlined,
-  LaptopOutlined,
   LikeFilled,
   LikeOutlined,
   LoadingOutlined,
@@ -42,6 +41,8 @@ import {
 } from 'antd';
 import {
   type ChangeEvent,
+  type Dispatch,
+  type SetStateAction,
   type DragEvent,
   memo,
   useCallback,
@@ -74,6 +75,8 @@ import {
 export type ChatViewTab = 'chat' | 'trace' | 'artifacts';
 
 interface ChatStageProps {
+  inputVal: string;
+  setInputVal: Dispatch<SetStateAction<string>>;
   activeViewTab: ChatViewTab;
 }
 
@@ -530,7 +533,7 @@ const LiveStreamingTurn = memo(function LiveStreamingTurn({ locale }: { locale: 
   );
 });
 
-export function ChatStage({ activeViewTab }: ChatStageProps) {
+export function ChatStage({ activeViewTab, inputVal, setInputVal }: ChatStageProps) {
   const { t } = useTranslation();
   const { message } = AntdApp.useApp();
 
@@ -540,10 +543,6 @@ export function ChatStage({ activeViewTab }: ChatStageProps) {
   const openLoginModal = useAuthStore((s) => s.openLoginModal);
 
   const sessions = useChatStore((s) => s.sessions);
-  const projects = useChatStore((s) => s.projects);
-  const selectedProjectId = useChatStore((s) => s.selectedProjectId);
-  const openNewGroupModal = useChatStore((s) => s.openNewGroupModal);
-  const openEditGroupModal = useChatStore((s) => s.openEditGroupModal);
   const activeSessionId = useChatStore((s) => s.activeSessionId);
   const selectedModel = useChatStore((s) => s.selectedModel);
   const availableModels = useChatStore((s) => s.availableModels);
@@ -564,7 +563,6 @@ export function ChatStage({ activeViewTab }: ChatStageProps) {
   const archiveFileToDossier = useChatStore((s) => s.archiveFileToDossier);
   const openFilePreview = useChatStore((s) => s.openFilePreview);
 
-  const [inputVal, setInputVal] = useState('');
   const [attachments, setAttachments] = useState<AttachedItem[]>([]);
   const [dirPickerOpen, setDirPickerOpen] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
@@ -1295,11 +1293,8 @@ export function ChatStage({ activeViewTab }: ChatStageProps) {
     </div>
   ) : null;
 
-  // 1) Hero Blank Phase (Executive WorkBuddy Welcome Canvas: Group Pill -> Headline & Subtitle -> Elevated Composer -> 2x2 Scenario Cards)
+  // 1) Hero Blank Phase (Executive WorkBuddy Welcome Canvas: Headline & Subtitle -> Elevated Composer -> 2x2 Scenario Cards)
   if (!currentSession) {
-    const activeDraftProject =
-      projects.find((p) => p.id === selectedProjectId) ?? projects.find((p) => p.isDefault) ?? null;
-
     const promptItems = [
       {
         key: 'p1',
@@ -1341,32 +1336,6 @@ export function ChatStage({ activeViewTab }: ChatStageProps) {
       >
         {dropOverlayNode}
         <div className="dsh-hero-inner">
-          <button
-            type="button"
-            className="dsh-hero-scope-pill"
-            onClick={() => {
-              if (!accessToken) {
-                openLoginModal();
-                return;
-              }
-              if (activeDraftProject && !activeDraftProject.isDefault) {
-                openEditGroupModal(activeDraftProject.id);
-              } else {
-                openNewGroupModal();
-              }
-            }}
-          >
-            <FolderOpenOutlined style={{ fontSize: 12.5 }} />
-            <span>
-              {activeDraftProject ? L(locale, activeDraftProject.name) : t('workspace.allProjects')}
-            </span>
-            {activeDraftProject?.localMountPath && (
-              <Tooltip title={`${t('workspace.localMountedBadge')}: ${activeDraftProject.localMountPath}`}>
-                <LaptopOutlined style={{ fontSize: 12, color: 'var(--ant-color-primary)' }} />
-              </Tooltip>
-            )}
-          </button>
-
           <Flex align="center" justify="center" gap={12} style={{ marginBottom: 8 }}>
             <AetherLogo size={30} />
             <Typography.Title

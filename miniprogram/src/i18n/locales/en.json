@@ -36,7 +36,19 @@
     "otherInput": "Other...",
     "uploadResume": "Upload resume",
     "uploadLocalFiles": "Upload files",
-    "resumePrompt": "Read the attached resume and create a structured draft for my review."
+    "resumePrompt": "Read the attached resume and create a structured draft for my review.",
+    "analyzeJob": "Job analysis",
+    "analyzeJobPrompt": "Analyze the job description, separate requirements from preferences, and identify experience worth highlighting.",
+    "improveResume": "Resume review",
+    "improveResumePrompt": "Help me improve my resume and identify missing details. Keep the facts accurate.",
+    "exploreCareers": "Explore careers",
+    "historyTitle": "Chat history",
+    "emptyFolderSessions": "No sessions yet",
+    "prompt1Title": "Find jobs",
+    "prompt1Desc": "Ask me for my target role and city, then find suitable openings.",
+    "prompt3Desc": "Match my skills to occupations and show related roles.",
+    "prompt4Title": "Practice interviewing",
+    "prompt4Desc": "Interview me for the target role, one question at a time."
   },
   "assistant": {
     "title": "WeChat Channels",

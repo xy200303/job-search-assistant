@@ -453,83 +453,70 @@ body,
    PART 2: Workspace Refinements on Built-in AntD 6 & Ant Design X Components
    ========================================================================== */
 
-/* Clean single-icon Collapse group tree + flush-aligned session Menu (1:1 WorkBuddy / DeepSeek-Harness) */
-.dsh-folder-collapse.ant-collapse {
-  background: transparent;
-}
-
-.dsh-folder-collapse > .ant-collapse-item {
-  margin-bottom: 2px;
-}
-
-.dsh-folder-collapse > .ant-collapse-item > .ant-collapse-header {
-  padding: 6px 8px !important;
-  border-radius: 8px !important;
-  align-items: center !important;
-  gap: 0 !important;
-  overflow: hidden;
-}
-
-.dsh-folder-collapse .ant-collapse-title {
+.dsh-sidebar-body {
+  display: flex;
   flex: 1;
-  min-width: 0;
-  overflow: hidden;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
-.dsh-folder-collapse .ant-collapse-extra {
+.dsh-sidebar-body > * {
   flex-shrink: 0;
-  margin-inline-start: 4px;
 }
 
-.dsh-ws-actions {
-  opacity: 0;
-  transition: opacity 0.14s ease;
+.dsh-career-actions.ant-menu {
+  border-inline-end: 0;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+  padding-bottom: 6px;
+  margin-bottom: 6px;
 }
 
-.dsh-folder-collapse > .ant-collapse-item > .ant-collapse-header:hover .dsh-ws-actions,
-.dsh-ws-actions:focus-within,
-.dsh-ws-actions:has(.ant-dropdown-open) {
-  opacity: 1;
+.dsh-sidebar-body > .ant-menu .ant-menu-item {
+  height: 34px;
+  line-height: 34px;
+  margin-block: 2px;
 }
 
-.dsh-folder-collapse > .ant-collapse-item > .ant-collapse-header:hover {
-  background: var(--ant-color-fill-tertiary);
+.dsh-sidebar-history {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 118px;
+  margin-top: 10px;
 }
 
-.dsh-folder-collapse > .ant-collapse-item > .ant-collapse-header > .ant-collapse-expand-icon {
-  margin-inline: 0 !important;
-  padding-inline-end: 7px !important;
-  width: 21px !important;
-  height: 20px !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  font-size: 14px;
-  color: var(--ant-color-text-secondary);
+.dsh-sidebar-history .dsh-session-list {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
-.dsh-folder-collapse .ant-collapse-body,
-.dsh-folder-collapse .ant-collapse-content-box {
-  padding: 2px 0 4px 0 !important;
+.dsh-session-empty {
+  display: block;
+  padding: 10px;
+  font-size: 13px;
 }
 
-.dsh-folder-sessions.ant-menu {
+.dsh-session-list.ant-menu {
   background: transparent !important;
   border-inline-end: none !important;
   padding: 0 !important;
 }
 
-.dsh-folder-sessions.ant-menu .ant-menu-item {
+.dsh-session-list.ant-menu .ant-menu-item {
   width: 100% !important;
   height: 34px !important;
   line-height: 34px !important;
-  padding-inline: 29px 8px !important;
+  padding-inline: 10px 8px !important;
   border-radius: 8px !important;
   margin-inline: 0 !important;
   margin-block: 0 2px !important;
   font-size: 13px;
 }
 
-.dsh-folder-sessions.ant-menu .ant-menu-item:last-child {
+.dsh-session-list.ant-menu .ant-menu-item:last-child {
   margin-bottom: 0 !important;
 }
 
@@ -553,15 +540,15 @@ body,
   color: var(--ant-color-text);
 }
 
-.dsh-folder-sessions.ant-menu .ant-menu-item:hover .dsh-sess-more,
-.dsh-folder-sessions.ant-menu .ant-menu-item:focus-within .dsh-sess-more,
-.dsh-folder-sessions.ant-menu .ant-menu-item .dsh-sess-more.ant-dropdown-open {
+.dsh-session-list.ant-menu .ant-menu-item:hover .dsh-sess-more,
+.dsh-session-list.ant-menu .ant-menu-item:focus-within .dsh-sess-more,
+.dsh-session-list.ant-menu .ant-menu-item .dsh-sess-more.ant-dropdown-open {
   display: inline-flex;
 }
 
-.dsh-folder-sessions.ant-menu .ant-menu-item:hover .dsh-sess-meta,
-.dsh-folder-sessions.ant-menu .ant-menu-item:focus-within .dsh-sess-meta,
-.dsh-folder-sessions.ant-menu .ant-menu-item:has(.dsh-sess-more.ant-dropdown-open) .dsh-sess-meta {
+.dsh-session-list.ant-menu .ant-menu-item:hover .dsh-sess-meta,
+.dsh-session-list.ant-menu .ant-menu-item:focus-within .dsh-sess-meta,
+.dsh-session-list.ant-menu .ant-menu-item:has(.dsh-sess-more.ant-dropdown-open) .dsh-sess-meta {
   display: none;
 }
 
@@ -604,31 +591,6 @@ body,
   display: flex;
   flex-direction: column;
   align-items: center;
-}
-
-.dsh-hero-scope-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 12px;
-  margin-bottom: 16px;
-  border-radius: 999px;
-  border: 1px solid var(--ant-color-border-secondary);
-  background: var(--ant-color-bg-container);
-  color: var(--ant-color-text-secondary);
-  font-family: inherit;
-  font-size: 12.5px;
-  line-height: 1;
-  cursor: pointer;
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--ant-color-text) 3%, transparent);
-  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
-}
-
-.dsh-hero-scope-pill:hover {
-  border-color: var(--ant-color-primary-border);
-  color: var(--ant-color-primary);
-  background: var(--aether-primary-tint);
 }
 
 .dsh-hero-grid {
@@ -2227,7 +2189,6 @@ body,
 .dsh-settings-nav-item:focus-visible,
 .dsh-assist-card--add:focus-visible,
 .dsh-hero-card:focus-visible,
-.dsh-hero-scope-pill:focus-visible,
 .dsh-cron-pill:focus-visible {
   outline: 2px solid var(--ant-color-primary);
   outline-offset: 2px;

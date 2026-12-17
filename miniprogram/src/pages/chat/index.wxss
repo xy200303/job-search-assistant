@@ -143,3 +143,15 @@
   margin: 20rpx 0;
   background-color: var(--td-component-stroke);
 }
+
+.drawer-history-title {
+  padding: 12rpx 24rpx;
+  font-size: 24rpx;
+  color: var(--td-text-color-secondary);
+}
+
+.drawer-session {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

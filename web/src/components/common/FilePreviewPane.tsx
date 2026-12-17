@@ -13,7 +13,6 @@ import {
   FileTextOutlined,
   FileWordOutlined,
   FolderAddOutlined,
-  LinkOutlined,
 } from '@ant-design/icons';
 import XMarkdown from '@ant-design/x-markdown';
 import {
@@ -394,12 +393,10 @@ export function FilePreviewPane() {
   const { t } = useTranslation();
   const { message } = AntdApp.useApp();
 
-  const activeModule = useChatStore((s) => s.activeModule);
   const previewTarget = useChatStore((s) => s.previewTarget);
   const dossiers = useChatStore((s) => s.dossiers);
   const archiveFileToDossier = useChatStore((s) => s.archiveFileToDossier);
   const closeDossierPreview = useChatStore((s) => s.closeDossierPreview);
-  const selectSession = useChatStore((s) => s.selectSession);
 
   const [wide, setWide] = useState(false);
   const [archiving, setArchiving] = useState(false);
@@ -479,7 +476,7 @@ export function FilePreviewPane() {
         </div>
 
         <Space size={2} style={{ flexShrink: 0 }}>
-          {activeModule !== 'dossier' && previewTarget.canArchive && (
+          {previewTarget.canArchive && (
             isAlreadyArchived ? (
               <Tag
                 color="success"
@@ -552,20 +549,6 @@ export function FilePreviewPane() {
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
           {locationLabel}
         </Typography.Text>
-        {activeModule === 'dossier' && previewTarget.sessionId && (
-          <Button
-            type="link"
-            size="small"
-            icon={<LinkOutlined />}
-            style={{ padding: 0 }}
-            onClick={() => {
-              closeDossierPreview();
-              selectSession(previewTarget.sessionId!);
-            }}
-          >
-            {t('dossierPage.traceSession')}
-          </Button>
-        )}
       </div>
     </aside>
   );

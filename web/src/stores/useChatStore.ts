@@ -20,7 +20,7 @@ import type {
   UserBoundCredential,
 } from '@/types/domain';
 
-export type WorkspaceModule = 'projects' | 'assistant' | 'connectors' | 'scheduler' | 'dossier';
+export type WorkspaceModule = 'projects' | 'assistant' | 'scheduler';
 export type PermMode = 'workspace_edit' | 'confirm' | 'readonly';
 export const DEFAULT_PROJECT_ID = '__default__';
 const ACTIVE_SESSION_STORAGE_KEY = 'aether.active_session_id';
@@ -1268,23 +1268,24 @@ export const useChatStore = create<ChatState>((set, get) => {
       const titleSeed = trimmed || attList[0]?.name || '新会话';
 
       set((s) => {
-        const exists = s.sessions.some((item) => item.id === tempSessId);
+        const existingSession = s.sessions.find((item) => item.id === tempSessId);
         const userTurn = {
           id: userTurnId,
           role: 'user' as const,
           markdown: { zh: trimmed, en: trimmed },
           attachments: attList.length > 0 ? attList : undefined,
         };
-        if (exists) {
+        if (existingSession) {
           return {
             activeModule: 'projects',
             activeSessionId: tempSessId,
             isStreaming: true,
             streamingBlocks: [],
             streamingDeliverables: [],
-            sessions: s.sessions.map((item) =>
-              item.id === tempSessId ? { ...item, turns: [...item.turns, userTurn] } : item,
-            ),
+            sessions: [
+              { ...existingSession, turns: [...existingSession.turns, userTurn] },
+              ...s.sessions.filter((item) => item.id !== tempSessId),
+            ],
           };
         }
         const created: RichSession = {

@@ -6,13 +6,13 @@ import (
 	"strings"
 	"time"
 
+	"encoding/json"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/middleware"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/toolhub"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/errs"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/response"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	"encoding/json"
 )
 
 // Handler is the pure HTTP/SSE transport adapter for the Agent bounded context.
@@ -182,7 +182,7 @@ func (h *Handler) ResolveAction(c *gin.Context) {
 
 	if err := h.tools.ResolveConfirm(c.Request.Context(), tid, p.UserID, sessID, actionID, toolhub.ConfirmDecision{
 		Approved: req.Decision == "approved",
-		Remember: req.Remember,
+		Remember: req.Remember && sessID != "",
 		Note:     req.Note,
 	}); err != nil {
 		response.Fail(c, err)

@@ -1,9 +1,12 @@
-import { CompassOutlined, EditOutlined, FileTextOutlined, PaperClipOutlined, SearchOutlined, ShareAltOutlined } from '@ant-design/icons';
+import { ChatFiles, ChatPrompt, ChatSteps } from './ChatTools';
+import { FilePreviewPane } from '@/components/common/FilePreviewPane';
+import { useChatStore } from '@/stores/useChatStore';
+import { ArrowDownOutlined, CompassOutlined, EditOutlined, FileTextOutlined, PaperClipOutlined, SearchOutlined, ShareAltOutlined } from '@ant-design/icons';
 import { Sender } from '@ant-design/x';
-import { Alert, Button, Drawer, Flex, App, Modal, Popconfirm, Spin, Typography } from 'antd';
+import { Alert, Button, Drawer, Dropdown, Flex, App, Modal, Popconfirm, Select, Spin, Typography } from 'antd';
 import { lazy, Suspense, useLayoutEffect, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { careerApi, type CareerChat, type CareerResume } from '@/api/careerApi';
+import { careerApi, type ChatAction, type ChatFile, type ChatStep, type ChatMode, type CareerChat, type CareerResume } from '@/api/careerApi';
 import { HubApiError } from '@/api/client';
 import { AetherLogo } from '@/components/common/AetherLogo';
 import { AssistantMarkdown, ProcessGroupCollapse } from '@/components/common/ChatResponse';
@@ -25,7 +28,7 @@ const panels = {
 type Panel = keyof typeof panels;
 type Intent = 'start' | 'match';
 type Action = Panel | 'match' | 'start' | 'upload';
-type Turn = { source?: CareerResume; user: string; reply: string; searching?: string; jobs?: CareerChat['messages'][number]['job_search']; actions?: Action[]; lines?: string[] };
+type Turn = { attachments?: ChatFile[]; files?: ChatFile[]; steps?: ChatStep[]; running?: ChatStep; source?: CareerResume; user: string; reply: string; searching?: string; jobs?: CareerChat['messages'][number]['job_search']; actions?: Action[]; lines?: string[] };
 
 function SearchProcess({ jobs, searching }: Pick<Turn, 'jobs' | 'searching'>) {
   const { t, i18n } = useTranslation();
@@ -49,7 +52,7 @@ function SearchProcess({ jobs, searching }: Pick<Turn, 'jobs' | 'searching'>) {
 
 function chatTurns(chat: CareerChat): Turn[] {
   return chat.messages.flatMap((item, index) => item.role === 'user'
-    ? [{ user: item.content, reply: chat.messages[index + 1]?.content ?? '', jobs: chat.messages[index + 1]?.job_search }] : []);
+    ? [{ user: item.content, attachments: item.files, files: chat.messages[index + 1]?.files, steps: chat.messages[index + 1]?.steps, reply: chat.messages[index + 1]?.content ?? '', jobs: chat.messages[index + 1]?.job_search }] : []);
 }
 
 export default function CareerOverviewPage() {
@@ -62,7 +65,14 @@ function Conversation({ token, tenant }: { token: string; tenant: string }) {
   const { t } = useTranslation();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [live, setLive] = useState<Turn>();
-  const follow = useRef(true);
+  const [away, setAway] = useState(false);
+  const [prompt, setPrompt] = useState<ChatAction>();
+  const [attachments, setAttachments] = useState<ChatFile[]>([]);
+  const [mode, setMode] = useState<ChatMode>('workspace_edit');
+  const fileInput = useRef<HTMLInputElement>(null);
+  const canUpload = useAuthStore(s => s.isSuperAdmin || s.permissions?.includes('career.sandbox.invoke'));
+  const closePreview = useChatStore(s => s.closeDossierPreview);
+  useLayoutEffect(() => closePreview, [closePreview]);
   const [text, setText] = useState('');
   const [pasted, setPasted] = useState(false);
   const [answers, setAnswers] = useState<string[] | null>(null);
@@ -76,7 +86,7 @@ function Conversation({ token, tenant }: { token: string; tenant: string }) {
   const request = useRef<AbortController | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const field = useRef<React.ComponentRef<typeof Sender>>(null);
-  const tail = useRef<HTMLDivElement>(null);
+  const log = useRef<HTMLDivElement>(null);
   const busy = Boolean(pending);
   const drafting = editing || answers !== null;
   const chatTooLong = !drafting && text.length > 4000 && Array.from(text.trim()).length > 4000;
@@ -86,9 +96,27 @@ function Conversation({ token, tenant }: { token: string; tenant: string }) {
   const label = (name: string) => t(`career.chat.${name}`);
   const focus = () => requestAnimationFrame(() => field.current?.focus());
   useEffect(() => () => request.current?.abort(), []);
-  useEffect(() => {
-    if (follow.current) tail.current?.scrollIntoView({ block: 'nearest' });
-  }, [turns, live, pending, problem, drafting]);
+  function jumpToBottom() {
+    log.current?.scrollTo({ top: 0 });
+    setAway(false);
+  }
+
+  async function upload(files: File[]) {
+    if (busy || !files.length) return;
+    if (attachments.length + files.length > 5) return setProblem(copy('fileLimit'));
+    setPending(t('workspace.uploadingFiles'));
+    setProblem('');
+    try {
+      for (const file of files) {
+        const saved = await careerApi.uploadChatFile(token, tenant, file);
+        setAttachments(previous => [...previous.filter(f => f.path !== saved.path), saved]);
+      }
+    } catch (error) {
+      setProblem(error instanceof HubApiError ? error.message : t('workspace.uploadFailed'));
+    } finally {
+      setPending('');
+    }
+  }
 
   function append(turn: Turn, keepInput = false) {
     setTurns((existing) => [...existing, turn]);
@@ -180,7 +208,7 @@ function Conversation({ token, tenant }: { token: string; tenant: string }) {
   const { modal } = App.useApp();
   const [recovery, setRecovery] = useState<'' | 'synced' | 'syncFailed' | 'gone'>('');
   const blocked = recovery === 'syncFailed' || recovery === 'gone';
-  const hasDraft = Boolean(text.trim() || answers?.length);
+  const hasDraft = Boolean(text.trim() || answers?.length || attachments.length);
 
   useLayoutEffect(() => {
     controls.current = {
@@ -223,7 +251,9 @@ function Conversation({ token, tenant }: { token: string; tenant: string }) {
   }
 
   function showChat(next?: CareerChat) {
-    follow.current = true;
+    jumpToBottom();
+    closePreview();
+    setAttachments([]);
     setRecovery('');
     setChat(next);
     setTurns(next ? chatTurns(next) : []);
@@ -263,7 +293,7 @@ function Conversation({ token, tenant }: { token: string; tenant: string }) {
   }, [token, tenant]);
 
   function submit() {
-    const user = text.trim();
+    const user = text.trim() || (!drafting && attachments.length ? copy('filePrompt') : '');
     if (busy || !user || uploadOpen) return;
     if (editing) return void run('parse', user);
     if (answers) {
@@ -284,29 +314,35 @@ function Conversation({ token, tenant }: { token: string; tenant: string }) {
     void withStatus(async () => {
       const controller = new AbortController();
       request.current = controller;
-      follow.current = true;
-      setLive({ user, reply: '' });
+      jumpToBottom();
+      setLive({ user, reply: '', attachments });
       try {
         const saved = await careerApi.sendChat(token, tenant, {
-          id: chat?.id, revision: chat?.revision ?? 0, text: user, consent: true,
+          id: chat?.id, revision: chat?.revision ?? 0, text: user, consent: true, perm_mode: mode, paths: attachments.map(f => f.path!),
         }, controller.signal, event => {
           if (controller.signal.aborted) return;
+          if (event.type === 'ask' || event.type === 'confirm') return setPrompt(event);
+          if (event.type === 'step_result') setPrompt(undefined);
           setLive(turn => {
+            if (event.type === 'step_start') return turn && { ...turn, running: event.step };
+            if (event.type === 'step_result') return turn && { ...turn, running: undefined, steps: [...(turn.steps ?? []), event.step] };
             if (!turn) return turn;
             if (event.type === 'delta') return { ...turn, reply: turn.reply + event.text };
             if (event.type === 'tool_start') return { ...turn, searching: event.query };
-            return { ...turn, searching: undefined, jobs: event.search };
+            return event.type === 'tool_result' ? { ...turn, searching: undefined, jobs: event.search } : turn;
           });
         });
         if (controller.signal.aborted) return;
         setChat(saved);
         setRecovery('');
         const lastReply = saved.messages[saved.messages.length - 1];
-        append({ user, reply: lastReply.content, jobs: lastReply.job_search });
+        append({ user, reply: lastReply.content, jobs: lastReply.job_search, files: lastReply.files, steps: lastReply.steps, attachments: saved.messages.at(-2)?.files });
+        setAttachments([]);
         navigate(`/?chat=${encodeURIComponent(saved.id)}`, { replace: true });
         refreshChats();
       } finally {
         request.current = null;
+        setPrompt(undefined);
         setLive(undefined);
       }
     });
@@ -323,19 +359,28 @@ function Conversation({ token, tenant }: { token: string; tenant: string }) {
 
   const submitLabel = label(editing ? 'submit' : 'send');
   return (
-    <section className={`conversation${empty ? ' is-empty' : ''}`} aria-label={t('career.nav.overview')}>
+    <div className="career-chat-layout">
+    <section className={`dsh-chat-stage conversation${empty ? ' is-empty' : ''}`} aria-label={t('career.nav.overview')}>
       {empty ? <header className="conversation-welcome">
         <Flex align="center" justify="center" gap={10}>
           <AetherLogo size={30} />
           <Typography.Title level={1}>{copy('welcome')}</Typography.Title>
         </Flex>
         <Typography.Text type="secondary">{copy('subtitle')}</Typography.Text>
-      </header> : <div className="conversation-log" role="log" aria-live="polite" aria-busy={busy}
-        onScroll={({ currentTarget: log }) => { follow.current = log.scrollHeight - log.scrollTop - log.clientHeight < 72; }}>
-        {(live ? [...turns, live] : turns).map((turn, index) => <article key={`${chat?.id ?? 'new'}-${index}`}>
-          <div className="dsh-msg-turn dsh-msg-turn--user"><p className="dsh-user-bubble">{turn.user}</p></div>
+      </header> : <div className="dsh-chat-scroller conversation-log" ref={log}
+        onScroll={({ currentTarget }) => setAway(Math.abs(currentTarget.scrollTop) > 100)}>
+        <div className="dsh-chat-bottom-spacer" />
+        <div className="conversation-timeline" role="log" aria-live="polite" aria-busy={busy}>
+        {(live ? [...turns, live] : turns).map((turn, index) => <article className="dsh-turn-round" key={`${chat?.id ?? 'new'}-${index}`}>
+          <div className="dsh-msg-turn dsh-msg-turn--user">
+            <ChatFiles files={turn.attachments} />
+            <div className="dsh-user-bubble">{turn.user}</div>
+          </div>
+          <div className="dsh-msg-turn dsh-msg-turn--assistant">
+          <ChatSteps steps={turn.steps} running={turn.running} />
           {(turn.jobs || turn.searching) && <SearchProcess jobs={turn.jobs} searching={turn.searching} />}
           {turn.reply && <AssistantMarkdown content={turn.reply} streaming={turn === live} />}
+          <ChatFiles files={turn.files} />
           {turn.jobs && <section className="conversation-jobs" aria-label={copy('jobResults')}>
             <h3>{copy('jobResults')} · {turn.jobs.query}</h3>
             {turn.jobs.results.length === 0 && <p>{copy('noJobs')}</p>}
@@ -353,24 +398,37 @@ function Conversation({ token, tenant }: { token: string; tenant: string }) {
             <small>{copy('snapshot')} · {turn.jobs.version}</small>
           </section>}
           {turn.lines?.map((line, position) => <div key={position} className="conversation-result">{line}</div>)}
-          <div className="conversation-actions">
+          {!!turn.actions?.length && <div className="conversation-actions">
             {turn.actions?.map((value) => <Button key={value} disabled={busy || drafting || (value === 'match' && Boolean(text.trim()))} onClick={() => { setSource(turn.source); action(value); }}>
               {value === 'resume' && turn.source ? t('career.cv.fill') : value in panels ? t(`career.nav.${value}`) : label(value)}
             </Button>)}
+          </div>}
           </div>
         </article>)}
-        {pending && !live?.reply && !live?.searching && <div role="status"><Spin size="small" /> {pending}</div>}
+        {pending && !live?.reply && !live?.searching && !live?.running && <div role="status"><Spin size="small" /> {pending}</div>}
         {problem && <p role="alert">{problem}</p>}
-        <div ref={tail} />
+        </div>
       </div>}
-      <div className="conversation-footer">
+      <div className="dsh-composer-seat conversation-footer">
+        {!empty && away && <div className="dsh-jump-bottom-wrap">
+          <button type="button" className="dsh-jump-bottom-btn" onClick={jumpToBottom}>
+            <ArrowDownOutlined />{t('workspace.jumpToBottom')}
+          </button>
+        </div>}
         {recovery && <div className="conversation-sync" role="status">
           <span>{copy(recovery)}</span>
           {recovery === 'syncFailed' && chat && <Button disabled={busy} onClick={() => withStatus(() => syncChat(chat.id))}>{copy('sync')}</Button>}
           {recovery === 'gone' && <Button disabled={busy} onClick={() => { setRecovery(''); focus(); }}>{copy('keepDraft')}</Button>}
         </div>}
         {empty && problem && <p role="alert">{problem}</p>}
-        <div className="dsh-composer-box">
+        {prompt && <ChatPrompt key={prompt.type === 'ask' ? prompt.ask.ask_id : prompt.confirm.ticket_id}
+          token={token} tenant={tenant} event={prompt} done={() => setPrompt(p => p === prompt ? undefined : p)} />}
+        <div className="dsh-composer-box" hidden={!!prompt}>
+          <input hidden multiple type="file" ref={fileInput} onChange={e => {
+            void upload(Array.from(e.target.files ?? []));
+            e.target.value = '';
+          }} />
+          {!live && <ChatFiles files={attachments} remove={busy ? undefined : key => setAttachments(list => list.filter(f => f.path !== key))} />}
           <Modal forceRender open={uploadOpen} title={label('upload')}
             okText={t(busy ? 'career.resume.parsing' : 'career.resume.parse')}
             okButtonProps={{ disabled: !file }} confirmLoading={busy}
@@ -396,7 +454,7 @@ function Conversation({ token, tenant }: { token: string; tenant: string }) {
               disabled={busy}
               aria-label={label(editing ? 'pasteHint' : 'input')}
               placeholder={label(editing ? 'pasteHint' : answers ? `ask${answers.length + 1}` : 'input')}
-              autoSize={{ minRows: editing ? 5 : 2, maxRows: 9 }}
+              autoSize={{ minRows: editing ? 5 : 2, maxRows: editing ? 9 : 6 }}
               onPaste={(event) => {
                 if (!drafting && event.clipboardData.getData('text/plain').trim()) setPasted(true);
               }}
@@ -409,16 +467,29 @@ function Conversation({ token, tenant }: { token: string; tenant: string }) {
               suffix={false}
               footer={(_, { components: { SendButton } }) => (
                 <Flex className="conversation-toolbar" align="center" justify={drafting ? 'end' : 'space-between'}>
-                  {!drafting && (offerResume ? (
-                    <Button type="text" icon={<FileTextOutlined />} disabled={busy} onClick={() => run('parse', text.trim())}>
-                      {label('saveResume')}
-                    </Button>
-                  ) : (
-                    <Button type="text" icon={<PaperClipOutlined />} disabled={busy} onClick={() => action('upload')}>{label('upload')}</Button>
-                  ))}
+                  {!drafting && <Flex align="center" wrap gap={2}>
+                    <Dropdown trigger={['click']} placement="topLeft" disabled={busy} menu={{
+                      items: [
+                        { key: 'file', label: copy('uploadFile'), icon: <PaperClipOutlined />, disabled: !canUpload || mode === 'readonly' },
+                        { key: 'resume', label: label('upload'), icon: <FileTextOutlined /> },
+                        ...(offerResume ? [{ key: 'paste', label: label('saveResume'), icon: <EditOutlined /> }] : []),
+                      ],
+                      onClick: ({ key }) => {
+                        if (key === 'file') fileInput.current?.click();
+                        else if (key === 'resume') action('upload');
+                        else void run('parse', text.trim());
+                      },
+                    }}>
+                      <Button type="text" title={copy('attach')} aria-label={copy('attach')}
+                        icon={<PaperClipOutlined />} disabled={busy} />
+                    </Dropdown>
+                  <Select<ChatMode> aria-label={copy('permissions')} variant="borderless" value={mode}
+                    disabled={busy} onChange={setMode} popupMatchSelectWidth={false}
+                    options={(['workspace_edit', 'confirm', 'readonly'] as const).map(value => ({ value, disabled: value === 'readonly' && !!attachments.length, label: copy(value === 'confirm' ? 'confirmExternal' : value) }))} />
+                  </Flex>}
                   <SendButton
                     aria-label={submitLabel} title={submitLabel} shape={editing ? 'default' : 'circle'}
-                    loading={busy} disabled={busy || !text.trim() || chatTooLong || (!drafting && blocked)}
+                    loading={busy} disabled={busy || (!text.trim() && (drafting || !attachments.length)) || chatTooLong || (!drafting && blocked)}
                   >{editing ? submitLabel : null}</SendButton>
                 </Flex>
               )}
@@ -452,5 +523,7 @@ function Conversation({ token, tenant }: { token: string; tenant: string }) {
         {PanelContent && <Suspense fallback={<Spin />}><PanelContent source={panel === 'resume' ? source : undefined} onDirty={setResumeDirty} /></Suspense>}
       </Drawer>
     </section>
+    <FilePreviewPane />
+    </div>
   );
 }

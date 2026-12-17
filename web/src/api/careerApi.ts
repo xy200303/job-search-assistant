@@ -1,4 +1,4 @@
-import { HubApiError, hubDownload, hubEventStream, hubRequest, hubUploadFile } from '@/api/client';
+import { type RealtimeConfirmPrompt, type RealtimeAskPrompt, HubApiError, hubDownload, hubEventStream, hubRequest, hubUploadFile } from '@/api/client';
 import i18n from '@/i18n';
 
 export interface ResumeExperience {
@@ -323,28 +323,41 @@ export interface ChatJobSearch {
   }[];
 }
 
+export type ChatMode = 'workspace_edit' | 'confirm' | 'readonly';
+export type ChatFile = { file_id?: string; path?: string; name: string; ext: string; size_label: string; signed_url: string };
+export type ChatStep = { code: string; failed: boolean; duration_ms: number };
+export type ChatAction = { type: 'confirm'; confirm: RealtimeConfirmPrompt } | { type: 'ask'; ask: RealtimeAskPrompt };
+
 export interface CareerChat extends ChatSummary {
-  messages: { role: 'user' | 'assistant'; content: string; job_search?: ChatJobSearch }[];
+  messages: { role: 'user' | 'assistant'; content: string; job_search?: ChatJobSearch; steps?: ChatStep[]; files?: ChatFile[] }[];
 }
 
-type ChatUpdate = { type: 'delta'; text: string }
+type ChatUpdate = ChatAction | { type: 'step_start' | 'step_result'; step: ChatStep } | { type: 'delta'; text: string }
   | { type: 'tool_start'; tool: 'search_jobs'; query: string }
   | { type: 'tool_result'; tool: 'search_jobs'; search: ChatJobSearch };
 type ChatEvent = ChatUpdate | { type: 'start' } | { type: 'done'; chat: CareerChat }
   | { type: 'error'; code: number; err_key: string; params?: Record<string, unknown> };
 
 export const careerApi = {
+  uploadChatFile(token: string, tenant: string, file: File) {
+    const form = new FormData();
+    form.append('file', file);
+    return hubUploadFile<ChatFile>('/api/v1/career/chats/files', form, { accessToken: token, tenantId: tenant });
+  },
+  resolveAction(token: string, tenant: string, id: string, body: Record<string, unknown>) {
+    return hubRequest('/api/v1/career/chats/actions/' + encodeURIComponent(id) + '/resolve', { ...authOpts(token, tenant), method: 'POST', body });
+  },
   chats(token: string, tenant: string, page = 1) {
     return hubRequest<ChatSummary[]>(`/api/v1/career/chats?page=${page}`, authOpts(token, tenant));
   },
   openChat(token: string, tenant: string, id: string) {
     return hubRequest<CareerChat>(`/api/v1/career/chats/${encodeURIComponent(id)}`, authOpts(token, tenant));
   },
-  async sendChat(token: string, tenant: string, input: { id?: string; revision: number; text: string; consent: boolean },
+  async sendChat(token: string, tenant: string, input: { id?: string; revision: number; text: string; consent: boolean; paths?: string[]; perm_mode?: ChatMode },
     signal: AbortSignal, update: (event: ChatUpdate) => void): Promise<CareerChat> {
     let saved: CareerChat | undefined;
     await hubEventStream<ChatEvent>('/api/v1/career/chats', {
-      accessToken: token, tenantId: tenant, body: input, signal,
+      accessToken: token, tenantId: tenant, body: { ...input, interactive: true }, signal,
       onFrame(event) {
         if (event.type === 'error') throw new HubApiError(event.code, event.err_key, i18n.t('career.dialogue.error'), event.params);
         if (event.type === 'done') saved = event.chat;

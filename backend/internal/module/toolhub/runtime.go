@@ -19,6 +19,7 @@ import (
 	bridgecontract "gitee.com/etvec/aether-pm-hub/backend/internal/module/toolbridge/contract"
 	toolcontract "gitee.com/etvec/aether-pm-hub/backend/internal/module/toolhub/contract"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/database"
+	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/errs"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/sandbox"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/sse"
 	"github.com/google/uuid"
@@ -27,6 +28,7 @@ import (
 
 // Invocation carries the trusted execution context for a single tool call.
 type Invocation struct {
+	Career         bool
 	TraceID        string
 	TenantID       string
 	UserID         string
@@ -216,7 +218,10 @@ func (r *Runtime) Run(ctx context.Context, inv Invocation) (any, error) {
 		return nil, fmt.Errorf("工具 %q 未注册或当前租户未启用，请先调用 search_tools 查看可用工具", inv.Code)
 	}
 
-	if !hasToolPerm(inv.Principal, spec.Perms) {
+	if inv.Career && !careerAllowed(inv.Principal, spec) {
+		return nil, errs.ErrForbidden
+	}
+	if !inv.Career && !hasToolPerm(inv.Principal, spec.Perms) {
 		return nil, fmt.Errorf("当前账号缺少调用工具 %q 所需的权限", spec.Title)
 	}
 
@@ -229,14 +234,18 @@ func (r *Runtime) Run(ctx context.Context, inv Invocation) (any, error) {
 	}
 
 	var confirmedTicketID string
-	if spec.Confirm && r.needsHumanConfirm(inv, spec) {
+	if inv.Career && inv.PermMode == "readonly" && (!spec.ReadOnly || spec.Code == toolcontract.ToolSendFile || spec.SourceKind == "remote_mcp") {
+		return nil, errs.ErrForbidden
+	}
+	externalReview := inv.Career && spec.SourceKind == "remote_mcp" && (inv.PermMode == "confirm" || spec.Confirm)
+	if externalReview || (!inv.Career && spec.Confirm && r.needsHumanConfirm(inv, spec)) {
 		tktID, err := r.waitForConfirm(ctx, inv, spec)
 		if err != nil {
 			r.recordToolAudit(ctx, inv, spec, "", nil, err, 0)
 			return nil, err
 		}
 		confirmedTicketID = tktID
-	} else if spec.Confirm && r.tickets != nil {
+	} else if !inv.Career && spec.Confirm && r.tickets != nil {
 		// Auto-approved by session grant or workspace_edit on non-high-risk tool: still mint 1-time ticket for Desktop executor
 		tktID := uuid.NewString()
 		r.tickets.IssueApproved(bridgecontract.ConfirmTicket{
@@ -277,7 +286,14 @@ func (r *Runtime) waitForConfirm(ctx context.Context, inv Invocation, spec toolc
 	defer r.confirms.Discard(ticketID)
 
 	argsBytes, _ := json.Marshal(inv.Args)
+	storedArgs := string(argsBytes)
+	if inv.Career {
+		storedArgs = "{}"
+	}
 	summary := spec.Effect
+	if inv.Career {
+		summary = spec.Code
+	}
 	if summary == "" {
 		summary = fmt.Sprintf("申请执行写操作：%s", spec.Title)
 	}
@@ -290,7 +306,7 @@ func (r *Runtime) waitForConfirm(ctx context.Context, inv Invocation, spec toolc
 		_ = r.store.DB.WithContext(ctx).Exec(`
 			INSERT INTO confirm_tickets (id, tenant_id, session_id, user_id, target_kind, target_name, tool_name, args_json, summary_text, risk_level, status, expires_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, 'pending', ?)
-		`, ticketID, inv.TenantID, inv.SessionID, inv.UserID, spec.SourceKind, spec.Title, spec.Code, string(argsBytes), summary, risk, time.Now().Add(interactiveTimeout)).Error
+		`, ticketID, inv.TenantID, inv.SessionID, inv.UserID, spec.SourceKind, spec.Title, spec.Code, storedArgs, summary, risk, time.Now().Add(interactiveTimeout)).Error
 	}
 
 	inv.OnConfirm(toolcontract.ConfirmPrompt{
@@ -310,6 +326,9 @@ func (r *Runtime) waitForConfirm(ctx context.Context, inv Invocation, spec toolc
 
 	select {
 	case dec := <-ch:
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
 		if !dec.Approved {
 			if strings.TrimSpace(dec.Note) != "" {
 				return "", fmt.Errorf("用户拒绝了该操作，补充说明：%s", strings.TrimSpace(dec.Note))
@@ -435,7 +454,7 @@ func (r *Runtime) searchTools(ctx context.Context, inv Invocation) any {
 	}
 	scored := make([]scoredSpec, 0, len(allSpecs))
 	for _, sp := range allSpecs {
-		if !hasToolPerm(inv.Principal, sp.Perms) {
+		if (inv.Career && !careerAllowed(inv.Principal, sp)) || (!inv.Career && !hasToolPerm(inv.Principal, sp.Perms)) {
 			continue
 		}
 		if domain != "" && sp.Domain != domain {
@@ -903,6 +922,10 @@ func (r *Runtime) recordToolAudit(
 	} else {
 		resBytes, _ := json.Marshal(result)
 		resSummary = truncateStr(string(resBytes), 500)
+	}
+	if inv.Career {
+		argsRaw = nil
+		resSummary = ""
 	}
 	_ = r.store.DB.WithContext(context.WithoutCancel(ctx)).Exec(`
 		INSERT INTO tool_audit_logs (

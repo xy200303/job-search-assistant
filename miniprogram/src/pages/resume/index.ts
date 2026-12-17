@@ -1,6 +1,6 @@
 import { mpCareerApi, type MpCareerResume, type MpResumeSkill } from '../../api/career';
 import { t } from '../../i18n/index';
-import { applyCareerChrome, requireMpAuth, showMpError, showMpSuccess } from '../../utils/career';
+import { applyCareerChrome, consumeResumePicker, requireMpAuth, showMpError, showMpSuccess } from '../../utils/career';
 
 interface MpSkillView {
   code: string;
@@ -152,6 +152,7 @@ Page({
 
   onShow() {
     applyCareerChrome();
+    if (consumeResumePicker()) this.onChooseFile();
   },
 
   async loadResume() {

@@ -185,6 +185,7 @@ export function mpEventStream<Frame>(path: string, token: string, tenant: string
     url: `${HUB_BASE_URL}${path}`,
     method: 'POST',
     enableChunked: true,
+    timeout: 300000,
     responseType: 'arraybuffer',
     dataType: 'text',
     header: {

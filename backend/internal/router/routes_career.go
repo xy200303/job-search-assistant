@@ -13,6 +13,10 @@ func registerCareerRoutes(rg *gin.RouterGroup, ctr *Container) {
 	withMessages.PATCH("/:id", ctr.Career.Chat)
 	withMessages.PUT("/:id", ctr.Career.Chat)
 	chats.DELETE("/:id", ctr.Career.Chat)
+	withMessages.POST("/actions/:action_id/resolve", ctr.Agent.ResolveAction)
+	files := withMessages.Group("/files", acc.Require("career.sandbox.invoke"))
+	files.POST("", ctr.File.UploadSandboxFile)
+	files.GET("", ctr.File.ListSandboxFiles)
 
 	rg.GET("/profile", acc.Require("career.profile.read"), ctr.Career.GetProfile)
 	rg.GET("/profile/photo", acc.Require("career.profile.read"), ctr.Career.ProfilePhoto)

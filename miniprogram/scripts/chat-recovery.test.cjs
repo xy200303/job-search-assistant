@@ -210,3 +210,31 @@ test('previous account cannot update the new account after an outstanding reques
   assert.equal(page.data.text, '');
   assert.equal(page.data.busy, false);
 });
+
+test('attachment menu separates chat files from one-shot resume import', () => {
+  const { page } = fixture();
+  let menu, tab, selected;
+  wx.showActionSheet = opts => { menu = opts; };
+  wx.chooseMessageFile = opts => { selected = opts; };
+  wx.switchTab = opts => { tab = opts.url; };
+  page.chooseAttachment();
+  assert.deepEqual(menu.itemList, [page.data.labels.uploadFile, page.data.labels.uploadResume]);
+  menu.success({ tapIndex: 0 });
+  assert.equal(selected.type, 'file');
+  assert.equal(tab, undefined);
+  page.chooseAttachment();
+  menu.success({ tapIndex: 1 });
+  assert.equal(tab, '/pages/resume/index');
+  const { consumeResumePicker } = load('utils/career.js');
+  assert.equal(consumeResumePicker(), true);
+  assert.equal(consumeResumePicker(), false);
+});
+
+test('file-only send uses the attachment and retains it during a conflict', async () => {
+  const { page, sent } = fixture();
+  page.setData({ text: '', attachment: { path: 'files/example.txt' } });
+  await page.perform('send');
+  assert.deepEqual(sent[0].paths, ['files/example.txt']);
+  assert.equal(sent[0].text, page.data.labels.filePrompt);
+  assert.equal(page.data.attachment.path, 'files/example.txt');
+});

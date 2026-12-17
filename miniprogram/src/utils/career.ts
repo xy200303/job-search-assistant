@@ -10,6 +10,19 @@ export function requireMpAuth(): MpSessionUser | null {
   return auth;
 }
 
+// switchTab cannot carry URL parameters. Consume the picker request once on the resume tab.
+let pickFor = '';
+export function openResumePicker(): void {
+  pickFor = getMpAuth()?.token ?? '';
+  wx.switchTab({ url: '/pages/resume/index', fail: () => { pickFor = ''; } });
+}
+
+export function consumeResumePicker(): boolean {
+  const requested = !!pickFor && pickFor === getMpAuth()?.token;
+  pickFor = '';
+  return requested;
+}
+
 function applyTabLabels(): void {
   const labels = [
     t('career.mp.tabs.home'),

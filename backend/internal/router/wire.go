@@ -116,7 +116,7 @@ func WireWithDeps(cfg *config.Config, dbStore *database.Store, sessions *redisst
 			careerCatalog = loaded
 		}
 	}
-	careerSvc := career.NewService(dbStore, careerCatalog, fileSvc, cfg.AnalyticsPython, coachRunner, cfg.CareerSkillsDir)
+	careerSvc := career.NewService(dbStore, careerCatalog, fileSvc, cfg.AnalyticsPython, coachRunner, cfg.CareerSkillsDir).WithChatTools(toolRuntime)
 
 	c := &Container{
 		Config:       cfg,

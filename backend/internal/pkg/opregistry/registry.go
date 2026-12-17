@@ -74,6 +74,7 @@ func (r *Registry) seedBuiltin() {
 		{PermCode: "career.recommendation.read", Module: "career", Description: "查看岗位推荐", Scope: "student"},
 		{PermCode: "career.network.read", Module: "career", Description: "查看岗位技能网络", Scope: "student"},
 		{PermCode: "career.job.read", Module: "career", Description: "查询招聘岗位", Scope: "student"},
+		{PermCode: "career.sandbox.invoke", Module: "career", Description: "在本人求职沙箱中运行脚本、收发文件", Scope: "student"},
 		{PermCode: "career.coach.invoke", Module: "career", Description: "使用求职助手", Scope: "student"},
 		{PermCode: "career.admin.read", Module: "career", Description: "查看求职运营总览与网络版本", Scope: "tenant_admin"},
 		{PermCode: "career.admin.manage", Module: "career", Description: "发布与回滚岗位网络版本", Scope: "tenant_admin"},

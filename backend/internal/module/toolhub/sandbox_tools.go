@@ -150,8 +150,8 @@ func (r *Runtime) runSandboxWrite(ctx context.Context, inv Invocation) (any, err
 	content, _ := inv.Args["content"].(string)
 	b64 := base64.StdEncoding.EncodeToString([]byte(content))
 	pyCmd := fmt.Sprintf(
-		`python3 -c 'import base64, os, pathlib; p = pathlib.Path(%q); p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(base64.b64decode(%q)); print(p.stat().st_size)'`,
-		cleanRel, b64,
+		`python3 -c 'import base64, os, pathlib; p = pathlib.Path(base64.b64decode(%q).decode()); p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(base64.b64decode(%q)); print(p.stat().st_size)'`,
+		base64.StdEncoding.EncodeToString([]byte(cleanRel)), b64,
 	)
 	res, err := r.sandbox.Exec(ctx, inv.TenantID, inv.UserID, pyCmd, 30*time.Second)
 	if err != nil {

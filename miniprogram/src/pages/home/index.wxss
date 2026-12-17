@@ -12,6 +12,7 @@
 .welcome { padding: 6vh 0 36rpx; }
 .heading { font-size: 44rpx; font-weight: 600; }
 .hint { margin: 16rpx 0; font-size: 24rpx; color: var(--c-ink-soft); line-height: 1.6; }
+.prompt { height: 38vh; flex-shrink: 0; word-break: break-all; }
 .composer { border: 2rpx solid var(--c-line); border-radius: 32rpx; padding: 20rpx; }
 .composer textarea { width: 100%; height: 156rpx; font-size: 30rpx; line-height: 1.6; }
 .home .send { background: var(--c-primary); color: var(--c-surface); padding: 14rpx 32rpx; }

@@ -4,6 +4,7 @@ import (
 	agentcontract "gitee.com/etvec/aether-pm-hub/backend/internal/module/agent/contract"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/career/catalog"
 	filecontract "gitee.com/etvec/aether-pm-hub/backend/internal/module/file/contract"
+	toolcontract "gitee.com/etvec/aether-pm-hub/backend/internal/module/toolhub/contract"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/database"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/errs"
 	"net/http"
@@ -19,6 +20,7 @@ type Service struct {
 	files           filecontract.Service
 	analyticsPython string
 	coach           agentcontract.ScopedTurnService
+	tools           toolcontract.ChatTools
 	skillsDir       string
 }
 
@@ -44,6 +46,11 @@ func NewService(
 	}
 	service.recoverInterruptedImports()
 	return service
+}
+
+func (s *Service) WithChatTools(tools toolcontract.ChatTools) *Service {
+	s.tools = tools
+	return s
 }
 
 func (s *Service) Catalog() *catalog.Catalog {

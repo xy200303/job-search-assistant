@@ -27,7 +27,14 @@ func registerPublicRoutes(r *gin.Engine, ctr *Container) {
 	r.POST("/api/v1/auth/login/sms", ctr.IAM.LoginBySMS)
 
 	// Unified File Access Entry (/api/v1/files/:file_id?exp=...&sig=...; JWT never enters URL)
-	r.GET("/api/v1/files/:file_id", ctr.File.ServeSignedFile)
+	r.GET("/api/v1/files/:file_id", privatePreview, ctr.File.ServeSignedFile)
+	r.GET("/api/v1/sandbox/file", privatePreview, ctr.File.ServeSignedSandboxFile)
+}
+
+func privatePreview(c *gin.Context) {
+	c.Header("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'")
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Header("Referrer-Policy", "no-referrer")
 }
 
 func handleHealthz(c *gin.Context) {

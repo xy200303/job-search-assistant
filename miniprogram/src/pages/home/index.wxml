@@ -22,6 +22,8 @@
       </view>
       <scroll-view class="stream" type="list" scroll-y scroll-into-view="{{scrollTo}}">
         <view wx:for="{{chat.messages}}" wx:key="index" id="msg-{{index}}" class="message {{item.role}}">
+          <button wx:for="{{item.files}}" wx:for-item="file" wx:key="name" class="row" bindtap="preview" data-url="{{file.signed_url}}" data-name="{{file.name}}">{{file.name}} · {{file.size_label}}</button>
+          <view wx:for="{{item.steps}}" wx:for-item="step" wx:key="index" class="hint">{{step.code}} · {{step.failed ? labels.step_error : labels.step_ok}}</view>
           <view wx:if="{{item.role === 'user'}}">{{item.content}}</view>
           <block wx:else>
             <button wx:if="{{item.job_search}}" class="process" bindtap="toggleProcess" data-index="{{index}}">{{expanded === index ? '▾' : '▸'}} {{labels.searchDone}} · {{item.job_search.query}} · {{labels.resultCount}} {{item.job_search.results.length}}</button>
@@ -46,6 +48,7 @@
         <block wx:if="{{live}}">
           <view class="message user">{{text}}</view>
           <view class="message assistant" id="live-reply">
+            <view wx:if="{{live.tool}}" class="hint">{{live.tool}} · {{labels.step_running}}</view>
             <view wx:if="{{live.searching}}" class="hint">{{labels.searching}} · {{live.searching}}</view>
             <view wx:if="{{live.job_search}}" class="hint">{{labels.searchDone}} · {{live.job_search.query}} · {{labels.resultCount}} {{live.job_search.results.length}}</view>
             <t-chat-markdown wx:if="{{live.content}}" content="{{live.content}}" streaming="{{ {hasNextChunk: true, tail: true} }}" />
@@ -58,11 +61,28 @@
       <button wx:if="{{recovery === 'syncFailed'}}" disabled="{{busy}}" bindtap="retrySync">{{labels.sync}}</button>
       <button wx:if="{{recovery === 'gone'}}" disabled="{{busy}}" bindtap="keepDraft">{{labels.keepDraft}}</button>
     </view>
-    <view class="composer">
+    <scroll-view wx:if="{{actionPrompt}}" class="prompt" type="list" scroll-y>
+      <block wx:if="{{actionPrompt.type === 'confirm'}}">
+        <view>{{actionPrompt.confirm.target_name}}</view>
+        <view class="hint">{{argumentText}}</view>
+        <view class="actions"><button bindtap="respond">{{labels.reject}}</button><button bindtap="respond" data-choice="yes">{{labels.approve}}</button></view>
+      </block>
+      <block wx:else>
+        <view>{{actionPrompt.ask.questions[0].question}}</view>
+        <button wx:for="{{actionPrompt.ask.questions[0].options}}" wx:key="value" bindtap="selectAnswer" data-value="{{item.value}}">{{item.label}}</button>
+        <view class="hint">{{chosen}}</view>
+        <view class="actions"><button bindtap="respond">{{labels.skipAsk}}</button><button bindtap="respond" disabled="{{!chosen.length}}" data-choice="yes">{{labels.submitAsk}}</button></view>
+      </block>
+    </scroll-view>
+    <view wx:else class="composer">
+      <view wx:if="{{attachment}}" class="actions"><view class="row" bindtap="preview" data-url="{{attachment.signed_url}}" data-name="{{attachment.name}}">{{attachment.name}}</view><button disabled="{{busy}}" bindtap="detach">{{labels.removeFile}}</button></view>
       <textarea value="{{live ? '' : text}}" maxlength="4000" disabled="{{busy}}" bindinput="input" placeholder="{{labels.input}}" />
       <view class="actions">
-        <button bindtap="resume">{{labels.upload}}</button>
-        <button class="send" loading="{{busy}}" disabled="{{busy || !text || recovery === 'syncFailed' || recovery === 'gone'}}" bindtap="send">{{busy ? labels.busy : labels.send}}</button>
+        <view class="actions">
+          <button aria-label="{{labels.attach}}" bindtap="chooseAttachment" disabled="{{busy}}"><t-icon name="attach" size="22px" /></button>
+          <button bindtap="chooseMode" disabled="{{busy}}">{{mode === 'confirm' ? labels.confirmExternal : labels[mode]}}</button>
+        </view>
+        <button class="send" loading="{{busy}}" disabled="{{busy || (!text && !attachment) || recovery === 'syncFailed' || recovery === 'gone'}}" bindtap="send">{{busy ? labels.busy : labels.send}}</button>
       </view>
     </view>
     <view class="hint">{{labels.cloudNotice}}</view>

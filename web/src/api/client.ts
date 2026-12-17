@@ -71,6 +71,7 @@ export interface RealtimeConfirmPrompt {
   risk_level: 'high' | 'medium' | 'low';
   summary: string;
   args_preview: string;
+  arguments?: Record<string, unknown>;
   timeout_sec: number;
 }
 

@@ -14,6 +14,7 @@ import type { SupportedLocale } from '@/i18n';
 import { L, type PendingActionItem } from '@/types/domain';
 
 export interface ComposerActionQueueProps {
+  onceOnly?: boolean;
   queue: PendingActionItem[];
   locale: SupportedLocale;
   onApproveConfirm: (actionId: string, scope: 'once' | 'session') => void;
@@ -49,6 +50,7 @@ function summarizeTicketMeta(argsPreview: string, locale: SupportedLocale): stri
  * - Multi-select (`ask` with multiSelect): matches Screenshot 2 (checkboxes + 跳过/→)
  */
 export function ComposerActionQueue({
+  onceOnly,
   queue,
   locale,
   onApproveConfirm,
@@ -200,7 +202,7 @@ export function ComposerActionQueue({
               <ArrowRightOutlined className="dsh-opt-arrow" />
             </button>
 
-            <button
+            {!onceOnly && <button
               type="button"
               className="dsh-opt-row"
               onClick={() => onApproveConfirm(current.id, 'session')}
@@ -216,14 +218,14 @@ export function ComposerActionQueue({
                 </Tooltip>
               </span>
               <ArrowRightOutlined className="dsh-opt-arrow" />
-            </button>
+            </button>}
 
             <button
               type="button"
               className="dsh-opt-row"
               onClick={() => onRejectConfirm(current.id, '')}
             >
-              <span className="dsh-opt-num">3</span>
+              <span className="dsh-opt-num">{onceOnly ? 2 : 3}</span>
               <span className="dsh-opt-label">{t('workspace.optRejectSimple')}</span>
               <ArrowRightOutlined className="dsh-opt-arrow" />
             </button>

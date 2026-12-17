@@ -238,11 +238,18 @@ export interface ChatJobSearch {
   }[];
 }
 
+type RealtimeConfirmPrompt = { ticket_id: string; target_name: string; arguments: Record<string, unknown> };
+type RealtimeAskPrompt = { ask_id: string; questions: { id: string; question: string; multi_select?: boolean; options: { label: string; value: string }[] }[] };
+export type ChatMode = 'workspace_edit' | 'confirm' | 'readonly';
+export type ChatFile = { file_id?: string; path?: string; name: string; ext: string; size_label: string; signed_url: string };
+export type ChatStep = { code: string; failed: boolean; duration_ms: number };
+export type ChatAction = { type: 'confirm'; confirm: RealtimeConfirmPrompt } | { type: 'ask'; ask: RealtimeAskPrompt };
+
 export interface CareerChat extends ChatSummary {
-  messages: { role: 'user' | 'assistant'; content: string; job_search?: ChatJobSearch }[];
+  messages: { role: 'user' | 'assistant'; content: string; job_search?: ChatJobSearch; steps?: ChatStep[]; files?: ChatFile[] }[];
 }
 
-type ChatUpdate = { type: 'delta'; text: string } | { type: 'tool_start'; query: string }
+type ChatUpdate = ChatAction | { type: 'step_start' | 'step_result'; step: ChatStep } | { type: 'delta'; text: string } | { type: 'tool_start'; query: string }
   | { type: 'tool_result'; search: ChatJobSearch };
 type ChatEvent = ChatUpdate | { type: 'start' } | { type: 'done'; chat: CareerChat }
   | { type: 'error'; err_key: string; params?: Record<string, string | number> };
@@ -255,17 +262,23 @@ export const mpCareerApi = {
       edges: { source: string; target: string; weight: number }[];
     }>('/api/v1/career/network', authOpts(token, tenantId));
   },
+  uploadChatFile(token: string, tenant: string, file: string) {
+    return mpUploadFile<ChatFile>('/api/v1/career/chats/files', file, token, tenant);
+  },
+  resolveAction(token: string, tenant: string, id: string, data: Record<string, unknown>) {
+    return mpRequest('/api/v1/career/chats/actions/' + encodeURIComponent(id) + '/resolve', { ...authOpts(token, tenant), method: 'POST', data });
+  },
   chats(token: string, tenant: string, page = 1) {
     return mpRequest<ChatSummary[]>(`/api/v1/career/chats?page=${page}`, authOpts(token, tenant));
   },
   openChat(token: string, tenant: string, id: string) {
     return mpRequest<CareerChat>(`/api/v1/career/chats/${encodeURIComponent(id)}`, authOpts(token, tenant));
   },
-  sendChat(token: string, tenant: string, input: { id?: string; revision: number; text: string; consent: boolean },
+  sendChat(token: string, tenant: string, input: { id?: string; revision: number; text: string; consent: boolean; paths?: string[]; perm_mode?: ChatMode },
     update: (event: ChatUpdate) => void) {
     return new Promise<CareerChat>((resolve, reject) => {
       let saved: CareerChat | undefined;
-      mpEventStream<ChatEvent>('/api/v1/career/chats', token, tenant, input, event => {
+      mpEventStream<ChatEvent>('/api/v1/career/chats', token, tenant, { ...input, interactive: true }, event => {
         if (event.type === 'error') {
           const message = t(event.err_key, event.params);
           throw new MpApiError(event.err_key, message === event.err_key ? t('career.dialogue.error') : message);

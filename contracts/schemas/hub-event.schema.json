@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://etvec.cn/schemas/aether-pm-hub/hub-event.schema.json",
+  "title": "HubProactiveEventEnvelope",
+  "type": "object",
+  "required": [
+    "specversion",
+    "event_id",
+    "idempotency_key",
+    "source",
+    "type",
+    "occurred_at",
+    "tenant_id",
+    "severity",
+    "summary"
+  ],
+  "properties": {
+    "specversion": { "type": "string", "const": "1.0" },
+    "event_id": { "type": "string" },
+    "trace_id": { "type": "string" },
+    "idempotency_key": { "type": "string" },
+    "source": { "type": "string" },
+    "type": { "type": "string" },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "tenant_id": { "type": "string" },
+    "org_unit_id": { "type": "string" },
+    "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+    "delivery_hint": { "type": "string", "enum": ["notify_only", "agent_triage", "auto_workflow"] },
+    "subject": {
+      "type": "object",
+      "properties": {
+        "entity_type": { "type": "string" },
+        "entity_id": { "type": "string" },
+        "entity_name": { "type": "string" }
+      }
+    },
+    "summary": { "type": "string" },
+    "payload": { "type": "object" },
+    "suggested_mcp_servers": { "type": "array", "items": { "type": "string" } },
+    "target_roles": { "type": "array", "items": { "type": "string" } },
+    "ttl_seconds": { "type": "integer", "minimum": 60 }
+  }
+}

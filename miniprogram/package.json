@@ -1,0 +1,20 @@
+{
+  "name": "@aether-pm-hub/miniprogram",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Aether PM Hub Native WeChat Mini Program (TypeScript + Skyline + tdesign-miniprogram)",
+  "scripts": {
+    "check:i18n": "node scripts/check-i18n.mjs",
+    "test": "tsc -p scripts/tsconfig.test.json && node --test scripts/golden.test.mjs scripts/chat-recovery.test.cjs",
+    "lint": "node scripts/lint-boundaries.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "tdesign-miniprogram": "^1.18.0"
+  },
+  "devDependencies": {
+    "miniprogram-api-typings": "^4.0.0",
+    "typescript": "^5.8.2"
+  }
+}

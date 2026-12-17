@@ -1,0 +1,24 @@
+<view class="mp-page">
+  <view class="dossier-list">
+    <view wx:for="{{files}}" wx:key="id" class="mp-row-between dossier-row">
+      <view
+        class="dossier-main"
+        data-url="{{item.signed_url}}"
+        data-name="{{item.file_name}}"
+        bindtap="onPreview"
+      >
+        <text class="dossier-badge">{{item.ext}}</text>
+        <view>
+          <view class="dossier-name">{{item.file_name}}</view>
+          <view class="mp-muted tabular-nums">{{item.size_label}}</view>
+        </view>
+      </view>
+      <text
+        class="dossier-forward"
+        data-url="{{item.signed_url}}"
+        data-name="{{item.file_name}}"
+        bindtap="onForward"
+      >{{forwardLabel}}</text>
+    </view>
+  </view>
+</view>

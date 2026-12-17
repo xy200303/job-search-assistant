@@ -1,0 +1,247 @@
+<view class="mp-page coach-page">
+  <view class="mp-page-head">
+    <view class="mp-page-title">{{labels.title}}</view>
+    <view class="mp-page-desc">{{labels.desc}}</view>
+  </view>
+
+  <view wx:if="{{loading}}" class="mp-loading">{{labels.loading}}</view>
+  <view wx:elif="{{error}}" class="mp-error">
+    <view>{{labels.loadError}}</view>
+    <view class="mp-button-row">
+      <button class="mp-btn mp-btn-small mp-btn-secondary" bindtap="reload">{{labels.retry}}</button>
+    </view>
+  </view>
+
+  <block wx:else>
+    <view class="mp-card-soft coach-summary">
+      <view class="mp-fine">{{readyText}}</view>
+      <view wx:if="{{topDirection}}" class="coach-direction">
+        <view class="mp-fine">{{labels.topDirection}}</view>
+        <view class="coach-direction-name">{{topDirection}}</view>
+      </view>
+      <view wx:if="{{resumeMissing}}" class="coach-missing">{{labels.noResume}}</view>
+      <view wx:if="{{staleRecommendation}}" class="coach-missing">{{labels.staleRecommendation}}</view>
+    </view>
+
+    <view class="mp-section-head">
+      <view class="mp-section-title">{{labels.checkTitle}}</view>
+    </view>
+    <view class="mp-card coach-checks">
+      <view
+        wx:for="{{checks}}"
+        wx:key="key"
+        class="coach-check mp-tap"
+        hover-class="mp-tap-hover"
+        bindtap="onGo"
+        data-url="{{item.url}}"
+      >
+        <view class="coach-check-dot {{item.done ? 'is-done' : ''}}">{{item.done ? '✓' : '·'}}</view>
+        <view class="coach-check-copy">
+          <view class="coach-check-title">{{item.title}}</view>
+          <view class="mp-fine">{{item.detail}}</view>
+        </view>
+        <view class="coach-check-arrow">›</view>
+      </view>
+    </view>
+
+    <view class="mp-section-head">
+      <view class="mp-section-title">{{labels.gapTitle}}</view>
+    </view>
+    <view class="mp-card coach-gaps">
+      <view class="mp-fine">{{labels.gapDesc}}</view>
+      <view wx:if="{{gaps.length}}" class="mp-chip-row coach-gap-chips">
+        <view wx:for="{{gaps}}" wx:key="*this" class="mp-chip mp-chip-warning">{{item}}</view>
+      </view>
+      <view wx:else class="mp-muted coach-gap-empty">{{labels.gapEmpty}}</view>
+    </view>
+
+    <view class="mp-card coach-ai">
+      <view class="mp-row-between">
+        <view class="coach-ai-title">{{labels.aiTitle}}</view>
+        <view class="mp-chip">{{labels.aiStatus}}</view>
+      </view>
+      <view class="coach-ai-desc">{{labels.aiUnavailable}}</view>
+
+      <view
+        class="coach-consent"
+        bindtap="onConsentTap"
+        aria-role="checkbox"
+        aria-checked="{{consent}}"
+      >
+        <view class="coach-consent-box {{consent ? 'is-checked' : ''}}">{{consent ? '✓' : ''}}</view>
+        <view class="coach-consent-label">{{labels.consentLabel}}</view>
+      </view>
+
+      <view class="coach-mode-row">
+        <view
+          class="coach-mode {{aiMode === 'review' ? 'is-active' : ''}}"
+          data-mode="review"
+          bindtap="onAiModeTap"
+        >{{labels.reviewTab}}</view>
+        <view
+          class="coach-mode {{aiMode === 'polish' ? 'is-active' : ''}}"
+          data-mode="polish"
+          bindtap="onAiModeTap"
+        >{{labels.polishTab}}</view>
+      </view>
+
+      <view wx:if="{{aiError}}" class="coach-ai-error">{{aiError}}</view>
+
+      <view wx:if="{{aiMode === 'review'}}" class="coach-ai-panel">
+        <button
+          class="mp-btn mp-btn-block"
+          loading="{{aiLoading}}"
+          disabled="{{aiLoading || !consent || !resumeId}}"
+          bindtap="onAiReview"
+        >{{aiLoading ? labels.reviewing : labels.reviewAction}}</button>
+
+        <block wx:if="{{reviewView}}">
+          <view class="coach-result-block">
+            <view class="coach-result-title">{{labels.reviewTitle}}</view>
+
+            <view class="coach-result-section">
+              <view class="coach-result-label">{{labels.summary}}</view>
+              <view class="coach-result-text">{{reviewView.summary}}</view>
+            </view>
+
+            <view class="coach-result-section">
+              <view class="coach-result-label">{{labels.strengths}}</view>
+              <block wx:if="{{reviewView.strengths.length}}">
+                <view wx:for="{{reviewView.strengths}}" wx:key="key" class="coach-result-item">
+                  <view class="coach-result-item-title">{{item.title}}</view>
+                  <view wx:if="{{item.evidence}}" class="mp-fine">{{item.evidence}}</view>
+                </view>
+              </block>
+              <view wx:else class="coach-result-empty">{{labels.noStrengths}}</view>
+            </view>
+
+            <view class="coach-result-section">
+              <view class="coach-result-label">{{labels.issues}}</view>
+              <block wx:if="{{reviewView.issues.length}}">
+                <view wx:for="{{reviewView.issues}}" wx:key="key" class="coach-result-item">
+                  <view class="coach-result-meta">
+                    <view class="coach-badge {{item.severityClass}}">{{item.severityLabel}}</view>
+                    <view class="coach-result-item-title">{{item.title}}</view>
+                  </view>
+                  <view class="coach-result-text">{{item.detail}}</view>
+                  <view wx:if="{{item.evidence}}" class="mp-fine">{{item.evidence}}</view>
+                  <view wx:if="{{item.sourceLabel}}" class="coach-result-source">{{item.sourceLabel}}</view>
+                </view>
+              </block>
+              <view wx:else class="coach-result-empty">{{labels.noIssues}}</view>
+            </view>
+
+            <view class="coach-result-section">
+              <view class="coach-result-label">{{labels.skillGaps}}</view>
+              <block wx:if="{{reviewView.gaps.length}}">
+                <view wx:for="{{reviewView.gaps}}" wx:key="key" class="coach-gap-row">
+                  <view class="coach-badge {{item.importanceClass}}">{{item.importanceLabel}}</view>
+                  <view class="coach-gap-name">{{item.name}}</view>
+                  <view wx:if="{{item.sourceLabel}}" class="mp-fine">{{item.sourceLabel}}</view>
+                </view>
+              </block>
+              <view wx:else class="coach-result-empty">{{labels.noSkillGaps}}</view>
+            </view>
+
+            <view class="coach-result-section">
+              <view class="coach-result-label">{{labels.rewriteDirections}}</view>
+              <block wx:if="{{reviewView.directions.length}}">
+                <view wx:for="{{reviewView.directions}}" wx:key="key" class="coach-result-item">
+                  <view class="coach-result-meta">
+                    <view class="coach-result-item-title">{{item.sectionLabel}}</view>
+                  </view>
+                  <view class="coach-result-text">{{item.direction}}</view>
+                  <view class="coach-result-quote">{{item.original}}</view>
+                  <view wx:if="{{item.evidence}}" class="mp-fine">{{item.evidence}}</view>
+                </view>
+              </block>
+              <view wx:else class="coach-result-empty">{{labels.noRewriteDirections}}</view>
+            </view>
+
+            <view class="coach-result-section">
+              <view class="coach-result-label">{{labels.nextActions}}</view>
+              <block wx:if="{{reviewView.actions.length}}">
+                <view wx:for="{{reviewView.actions}}" wx:key="key" class="coach-result-item">
+                  <view class="coach-result-item-title">{{item.action}}</view>
+                  <view wx:if="{{item.rationale}}" class="mp-fine">{{item.rationale}}</view>
+                </view>
+              </block>
+              <view wx:else class="coach-result-empty">{{labels.noNextActions}}</view>
+            </view>
+
+            <view wx:if="{{reviewView.limitations.length}}" class="coach-result-section">
+              <view class="coach-result-label">{{labels.limitations}}</view>
+              <view wx:for="{{reviewView.limitations}}" wx:key="*this" class="mp-fine coach-limitation-item">{{item}}</view>
+            </view>
+          </view>
+        </block>
+      </view>
+
+      <view wx:else class="coach-ai-panel">
+        <view class="coach-ai-field-label">{{labels.polishSection}}</view>
+        <picker
+          wx:if="{{sectionKeys.length}}"
+          mode="selector"
+          range="{{sectionLabels}}"
+          value="{{sectionIndex}}"
+          bindchange="onSectionChange"
+        >
+          <view class="mp-input coach-section-picker">
+            <view class="coach-section-picker-text">{{sectionLabel}}</view>
+            <view class="coach-section-picker-arrow">›</view>
+          </view>
+        </picker>
+        <view wx:else class="coach-result-empty">{{labels.polishNoSections}}</view>
+        <view wx:if="{{sectionText}}" class="coach-section-preview">{{sectionText}}</view>
+        <button
+          class="mp-btn mp-btn-block"
+          loading="{{aiLoading}}"
+          disabled="{{aiLoading || !consent || !resumeId || !sectionKey}}"
+          bindtap="onAiPolish"
+        >{{aiLoading ? labels.polishing : labels.polishAction}}</button>
+
+        <block wx:if="{{polishView}}">
+          <view class="coach-result-block">
+            <view class="coach-result-title">{{labels.polishTitle}}</view>
+            <view class="coach-result-section">
+              <view class="coach-result-label">{{labels.polishOriginal}}</view>
+              <view class="coach-result-text">{{polishView.original}}</view>
+              <view class="coach-result-label">{{labels.polishSuggested}}</view>
+              <view class="coach-result-text is-draft">{{polishView.suggested}}</view>
+              <view class="mp-fine">{{labels.polishDraftNote}}</view>
+            </view>
+
+            <view wx:if="{{polishView.changes.length}}" class="coach-result-section">
+              <view class="coach-result-label">{{labels.polishChanges}}</view>
+              <view wx:for="{{polishView.changes}}" wx:key="key" class="coach-result-item">
+                <view class="coach-result-item-title">{{item.type}}</view>
+                <view class="coach-result-text">{{item.description}}</view>
+                <view wx:if="{{item.evidence}}" class="mp-fine">{{item.evidence}}</view>
+              </view>
+            </view>
+
+            <view wx:if="{{polishView.claims.length}}" class="coach-result-section">
+              <view class="coach-result-label">{{labels.polishClaims}}</view>
+              <view class="mp-fine">{{labels.polishClaimsHint}}</view>
+              <view wx:for="{{polishView.claims}}" wx:key="key" class="coach-claim-item">
+                <view class="coach-result-item-title">{{item.claim}}</view>
+                <view class="mp-fine">{{item.reason}}</view>
+              </view>
+            </view>
+
+            <button
+              class="mp-btn mp-btn-block coach-apply-button"
+              loading="{{applying}}"
+              disabled="{{applying}}"
+              bindtap="onApplyPolish"
+            >{{applying ? labels.applying : labels.applyAction}}</button>
+          </view>
+        </block>
+      </view>
+
+      <view class="mp-fine coach-ai-note">{{labels.modelNote}}</view>
+    </view>
+
+    <view class="mp-fine coach-note">{{labels.dataNote}}</view>
+  </block>
+</view>

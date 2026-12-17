@@ -1,0 +1,62 @@
+openapi: 3.1.0
+info:
+  title: Aether PM Hub API
+  version: 0.1.0
+  description: 物业业务中枢智能体多租户云端中台 REST API 契约（四端唯一事实源）
+servers:
+  - url: /
+paths:
+  /healthz:
+    get:
+      summary: 进程存活探针
+      responses:
+        '200':
+          description: OK
+  /readyz:
+    get:
+      summary: 基础设施依赖就绪探针（PostgreSQL / Redis / Gotenberg）
+      responses:
+        '200':
+          description: Ready
+  /api/v1/system/client-version:
+    get:
+      summary: 客户端最低版本强控清单
+      responses:
+        '200':
+          description: Client version policy
+  /api/v1/auth/login:
+    post:
+      summary: 三端统一登录（Web / Desktop / App）
+      responses:
+        '200':
+          description: Access & refresh token pair
+components:
+  schemas:
+    Envelope:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: integer
+        err_key:
+          type: string
+        params:
+          type: object
+          additionalProperties: true
+        message:
+          type: string
+        data: {}
+    PageResult:
+      type: object
+      required: [list, total, page, page_size]
+      properties:
+        list:
+          type: array
+          items: {}
+        total:
+          type: integer
+        page:
+          type: integer
+        page_size:
+          type: integer
+          maximum: 200

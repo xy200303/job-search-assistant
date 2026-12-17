@@ -1,0 +1,13 @@
+.conn-gap {
+  padding-top: 20rpx;
+}
+
+.conn-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--td-text-color-primary);
+}
+
+.conn-meta {
+  margin-top: 12rpx;
+}

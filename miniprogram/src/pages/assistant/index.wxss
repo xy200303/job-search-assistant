@@ -1,0 +1,13 @@
+.tab-gap {
+  padding-top: 20rpx;
+}
+
+.card-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--td-text-color-primary);
+}
+
+.card-desc {
+  margin: 14rpx 0 10rpx;
+}

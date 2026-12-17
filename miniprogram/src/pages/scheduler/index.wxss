@@ -1,0 +1,19 @@
+.sched-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--td-text-color-primary);
+}
+
+.sched-prompt {
+  margin: 14rpx 0 18rpx;
+}
+
+.sched-foot {
+  padding-top: 16rpx;
+  border-top: 1rpx solid var(--td-component-stroke);
+}
+
+.sched-btn {
+  font-size: 25rpx;
+  color: var(--td-brand-color);
+}

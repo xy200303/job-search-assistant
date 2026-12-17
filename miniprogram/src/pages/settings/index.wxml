@@ -1,0 +1,24 @@
+<view class="mp-page">
+  <view class="mp-card">
+    <view class="set-user">{{userName}}</view>
+    <view class="mp-muted">{{tenantName}}</view>
+  </view>
+
+  <view class="mp-card mp-row-between">
+    <text class="mp-muted">{{balanceLabel}}</text>
+    <text class="set-balance tabular-nums">{{balance}}</text>
+  </view>
+
+  <view class="mp-card">
+    <view class="mp-row-between set-row">
+      <text class="set-label">{{appearanceLabel}} (Dark)</text>
+      <t-switch value="{{isDark}}" bind:change="onToggleDark" />
+    </view>
+    <view class="mp-row-between set-row" bindtap="onToggleLang">
+      <text class="set-label">{{languageLabel}}</text>
+      <text class="mp-muted">{{locale === 'zh-CN' ? '简体中文' : 'English'}}</text>
+    </view>
+  </view>
+
+  <t-button theme="danger" variant="outline" block bind:tap="onLogout">{{logoutLabel}}</t-button>
+</view>

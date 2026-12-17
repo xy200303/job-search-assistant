@@ -1,0 +1,85 @@
+.me-form {
+  padding: 30rpx;
+}
+
+.me-form-title {
+  margin-bottom: 26rpx;
+  color: var(--c-ink);
+  font-family: var(--font-serif);
+  font-size: 36rpx;
+  font-weight: 600;
+}
+
+.me-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--c-ink);
+  font-size: 28rpx;
+}
+
+.me-picker-arrow {
+  color: var(--c-ink-muted);
+  font-size: 32rpx;
+  line-height: 1;
+}
+
+.me-toggle-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14rpx;
+  margin-bottom: 12rpx;
+}
+
+.me-toggle {
+  padding: 14rpx 26rpx;
+  border: 1rpx solid var(--c-line);
+  border-radius: 999rpx;
+  background: var(--c-surface);
+  color: var(--c-ink-soft);
+  font-size: 25rpx;
+  line-height: 1.4;
+}
+
+.me-toggle.is-selected {
+  border-color: var(--c-primary);
+  background: var(--c-primary-soft);
+  color: var(--c-primary-deep);
+  font-weight: 600;
+}
+
+.me-note {
+  margin-top: 24rpx;
+}
+
+.me-note-title {
+  color: var(--c-ink);
+  font-family: var(--font-serif);
+  font-size: 32rpx;
+  font-weight: 600;
+}
+
+.me-note-body {
+  margin-top: 10rpx;
+  color: var(--c-ink-soft);
+  font-size: 25rpx;
+  line-height: 1.78;
+}
+
+.me-account {
+  margin-top: 24rpx;
+  margin-bottom: 0;
+}
+
+.me-account-name {
+  margin: 6rpx 0;
+  color: var(--c-ink);
+  font-family: var(--font-serif);
+  font-size: 32rpx;
+  font-weight: 600;
+}
+
+.me-logout {
+  align-self: flex-start;
+  margin-top: 20rpx;
+}

@@ -1,0 +1,13 @@
+<view class="mp-page">
+  <view wx:for="{{tasks}}" wx:key="id" class="mp-card">
+    <view class="mp-row-between">
+      <text class="sched-name">{{item.name}}</text>
+      <t-switch value="{{item.enabled}}" />
+    </view>
+    <view class="mp-muted sched-prompt">{{item.prompt}}</view>
+    <view class="mp-row-between sched-foot">
+      <text class="mp-muted tabular-nums">{{nextRunLabel}}: {{item.next_run}}</text>
+      <text class="sched-btn" bindtap="onRunNow">{{runNowLabel}}</text>
+    </view>
+  </view>
+</view>

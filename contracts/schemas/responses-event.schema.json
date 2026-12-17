@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://etvec.cn/schemas/aether-pm-hub/responses-event.schema.json",
+  "title": "ClientRealtimeFrame",
+  "type": "object",
+  "required": ["channel", "type", "trace_id"],
+  "properties": {
+    "channel": { "type": "string", "enum": ["agent", "presence", "event"] },
+    "trace_id": { "type": "string" },
+    "stream_id": { "type": "string" },
+    "session_id": { "type": "string" },
+    "sequence_number": { "type": "integer", "minimum": 1 },
+    "type": { "type": "string" },
+    "item": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["reasoning", "function_call", "function_call_output", "message", "file_delivery"] },
+        "source_kind": { "type": "string", "enum": ["remote_mcp", "desktop_local"] },
+        "source_label": { "type": "string" },
+        "name": { "type": "string" },
+        "title": { "type": "string" }
+      }
+    }
+  }
+}

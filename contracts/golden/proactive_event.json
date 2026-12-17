@@ -1,0 +1,27 @@
+{
+  "specversion": "1.0",
+  "event_id": "evt_0193a8c00010",
+  "trace_id": "trc_0193a8c00011",
+  "idempotency_key": "legacy-fee:arrears:P003:2026-11-27",
+  "source": "legacy-fee-mcp",
+  "type": "property.fee.arrears_alert",
+  "occurred_at": "2026-11-27T15:30:00+08:00",
+  "tenant_id": "0193a8c0-0000-7000-8000-000000000001",
+  "org_unit_id": "0193a8c0-0000-7000-8000-000000000002",
+  "severity": "warning",
+  "delivery_hint": "agent_triage",
+  "subject": {
+    "entity_type": "project",
+    "entity_id": "P003",
+    "entity_name": "戎安华府"
+  },
+  "summary": "戎安华府11月物业费收缴率降至72.4%（低于80%阈值），新增大额欠费12户",
+  "payload": {
+    "collection_rate": 0.724,
+    "threshold": 0.8,
+    "new_overdue_count": 12
+  },
+  "suggested_mcp_servers": ["legacy-fee-mcp", "legacy-finance-mcp"],
+  "target_roles": ["gm", "project_manager"],
+  "ttl_seconds": 86400
+}

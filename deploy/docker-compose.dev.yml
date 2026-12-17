@@ -1,0 +1,50 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?need POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-aether_pm_hub}
+      TZ: Asia/Shanghai
+    ports:
+      - "${PG_PORT:-25432}:5432"
+    volumes:
+      - pgdata_dev:/var/lib/postgresql
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-26379}:6379"
+    volumes:
+      - redisdata_dev:/data
+
+  runbox:
+    image: ${RUNBOX_IMAGE:-xy200303/runbox:v0.2.5}
+    restart: unless-stopped
+    environment:
+      RUNBOX_API_KEY: ${RUNBOX_API_KEY:-dev-runbox-key-change-me}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:${RUNBOX_PORT:-8099}:8099"
+    volumes:
+      - runbox_workspaces_dev:/workspaces
+    security_opt:
+      - no-new-privileges:true
+
+  gotenberg:
+    image: ${GOTENBERG_IMAGE:-gotenberg/gotenberg:8}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  pgdata_dev:
+  redisdata_dev:
+  runbox_workspaces_dev:

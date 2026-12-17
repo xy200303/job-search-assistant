@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "resume-assistant/resume-polish/v1",
+  "title": "Resume polish output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["section", "original", "suggested", "changes", "claims_to_confirm"],
+  "properties": {
+    "section": { "type": "string" },
+    "original": { "type": "string" },
+    "suggested": { "type": "string" },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "description", "evidence"],
+        "properties": {
+          "type": { "type": "string" },
+          "description": { "type": "string" },
+          "evidence": { "type": "string" }
+        }
+      }
+    },
+    "claims_to_confirm": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["claim", "reason"],
+        "properties": {
+          "claim": { "type": "string" },
+          "reason": { "type": "string" }
+        }
+      }
+    }
+  }
+}

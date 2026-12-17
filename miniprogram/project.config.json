@@ -1,0 +1,23 @@
+{
+  "description": "求职智能助手微信小程序（求职端）",
+  "miniprogramRoot": "src/",
+  "compileType": "miniprogram",
+  "setting": {
+    "useCompilerPlugins": ["typescript"],
+    "packNpmManually": true,
+    "packNpmRelationList": [
+      {
+        "packageJsonPath": "./package.json",
+        "miniprogramNpmDistDir": "./src"
+      }
+    ],
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "urlCheck": true
+  },
+  "libVersion": "3.7.0",
+  "appid": "wx0000000000aether",
+  "projectname": "resume-assistant-miniprogram"
+}

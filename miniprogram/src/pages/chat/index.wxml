@@ -1,0 +1,84 @@
+<view class="chat-shell {{themeClass}}">
+  <!-- Top Bar -->
+  <view class="mp-row-between chat-topbar">
+    <view class="topbar-btn" bindtap="onOpenDrawer">☰</view>
+    <text class="topbar-status">{{pcOnlineLabel}}</text>
+    <view class="topbar-btn" bindtap="onNewChat">＋</view>
+  </view>
+
+  <!-- Chat Feed (TDesign Chat Suite) -->
+  <scroll-view scroll-y class="chat-feed">
+    <view wx:if="{{turns.length === 0}}" class="chat-hero">
+      <text class="chat-hero-title">{{heroTitle}}</text>
+    </view>
+
+    <block wx:for="{{turns}}" wx:key="id">
+      <view wx:if="{{item.role === 'user'}}" class="turn-user-wrap">
+        <view class="turn-user-bubble">{{item.markdown}}</view>
+      </view>
+
+      <view wx:else class="turn-ai-wrap">
+        <view wx:if="{{item.toolSummary}}" class="turn-process-row">
+          <text>{{item.toolSummary}}</text>
+        </view>
+        <t-chat-markdown content="{{item.markdown}}" />
+
+        <view wx:if="{{item.file}}" class="mp-row-between turn-file-row">
+          <text
+            class="turn-file-name"
+            data-path="{{item.file.signedPath}}"
+            data-name="{{item.file.name}}"
+            bindtap="onPreviewFile"
+          >{{item.file.name}}</text>
+          <text
+            class="turn-file-forward"
+            data-path="{{item.file.signedPath}}"
+            data-name="{{item.file.name}}"
+            bindtap="onForwardFile"
+          >转发</text>
+        </view>
+      </view>
+    </block>
+  </scroll-view>
+
+  <!-- Bottom Seat: Single-Question-Per-Card Queue OR TDesign Sender -->
+  <view class="chat-composer-seat">
+    <action-queue
+      wx:if="{{pendingQueue.length > 0}}"
+      items="{{pendingQueue}}"
+      bind:resolve="onResolveAction"
+    />
+    <view wx:else class="sender-wrap">
+      <t-chat-sender
+        value="{{inputValue}}"
+        loading="{{isStreaming}}"
+        placeholder="{{inputPlaceholder}}"
+        bind:change="onInputChange"
+        bind:send="onSendPrompt"
+      />
+      <view
+        class="voice-bar"
+        bindtouchstart="onStartRecord"
+        bindtouchend="onStopRecord"
+      >🎙️</view>
+    </view>
+    <text class="chat-disclaimer">{{disclaimer}}</text>
+  </view>
+
+  <!-- Left Navigation Drawer (Aligned 5 Modules) -->
+  <t-drawer
+    visible="{{drawerVisible}}"
+    placement="left"
+    bind:close="onCloseDrawer"
+  >
+    <view class="drawer-panel">
+      <view class="drawer-item is-primary" bindtap="onNewChat">{{navLabels.newChat}}</view>
+      <view class="drawer-item" data-url="/pages/assistant/index" bindtap="onNavPage">{{navLabels.assistant}}</view>
+      <view class="drawer-item" data-url="/pages/connectors/index" bindtap="onNavPage">{{navLabels.connectors}}</view>
+      <view class="drawer-item" data-url="/pages/scheduler/index" bindtap="onNavPage">{{navLabels.scheduler}}</view>
+      <view class="drawer-item" data-url="/pages/dossier/index" bindtap="onNavPage">{{navLabels.dossier}}</view>
+      <view class="drawer-divider"></view>
+      <view class="drawer-item" data-url="/pages/settings/index" bindtap="onNavPage">{{navLabels.settings}}</view>
+    </view>
+  </t-drawer>
+</view>

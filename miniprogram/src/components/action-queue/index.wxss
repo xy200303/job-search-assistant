@@ -1,0 +1,78 @@
+.aq-card {
+  padding: 24rpx 28rpx;
+  border-radius: var(--td-radius-extraLarge);
+  background-color: var(--td-bg-color-container);
+  border: 1rpx solid var(--td-component-stroke);
+}
+
+.aq-head {
+  margin-bottom: 12rpx;
+}
+
+.aq-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--td-text-color-primary);
+}
+
+.aq-pager {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14rpx;
+  font-size: 24rpx;
+  color: var(--td-text-color-secondary);
+}
+
+.aq-nav {
+  padding: 4rpx 10rpx;
+}
+
+.aq-sub {
+  font-size: 24rpx;
+  color: var(--td-text-color-secondary);
+  margin-bottom: 16rpx;
+}
+
+.aq-opt {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 18rpx;
+  padding: 16rpx 18rpx;
+  border-radius: var(--td-radius-default);
+}
+
+.aq-opt:active {
+  background-color: var(--td-bg-color-secondarycontainer);
+}
+
+.aq-idx {
+  width: 38rpx;
+  height: 38rpx;
+  line-height: 38rpx;
+  text-align: center;
+  font-size: 22rpx;
+  border-radius: 10rpx;
+  background-color: var(--td-bg-color-secondarycontainer);
+  color: var(--td-text-color-secondary);
+}
+
+.aq-label {
+  font-size: 27rpx;
+  color: var(--td-text-color-primary);
+}
+
+.aq-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10rpx;
+}
+
+.aq-skip {
+  padding: 8rpx 24rpx;
+  font-size: 24rpx;
+  border-radius: 999rpx;
+  background-color: var(--td-bg-color-secondarycontainer);
+  color: var(--td-text-color-secondary);
+}

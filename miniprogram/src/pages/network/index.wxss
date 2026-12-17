@@ -1,0 +1,6 @@
+.network { padding: 32rpx; color: var(--c-ink); }
+.heading { font-size: 34rpx; font-weight: 600; margin: 24rpx 0; }
+.hint { font-size: 26rpx; line-height: 1.6; color: var(--c-ink-soft); margin: 16rpx 0; }
+.network button, .choice { width: 100%; box-sizing: border-box; margin: 12rpx 0; padding: 24rpx; background: var(--c-surface); border-radius: 20rpx; text-align: left; font-size: 30rpx; line-height: 1.5; color: var(--c-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.network button::after { border: none; }
+.choice { margin-bottom: 48rpx; background: var(--c-primary-pale); color: var(--c-primary-deep); font-weight: 600; }

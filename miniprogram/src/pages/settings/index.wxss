@@ -1,0 +1,21 @@
+.set-user {
+  font-size: 32rpx;
+  font-weight: 600;
+  margin-bottom: 6rpx;
+  color: var(--td-text-color-primary);
+}
+
+.set-balance {
+  font-size: 36rpx;
+  font-weight: 600;
+  color: var(--td-text-color-primary);
+}
+
+.set-row {
+  padding: 16rpx 0;
+}
+
+.set-label {
+  font-size: 28rpx;
+  color: var(--td-text-color-primary);
+}

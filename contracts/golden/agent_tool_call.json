@@ -1,0 +1,16 @@
+{
+  "channel": "agent",
+  "trace_id": "trc_0193a8c00001",
+  "stream_id": "str_0193a8c00002",
+  "session_id": "0193a8c0-0000-7000-8000-000000000003",
+  "sequence_number": 4,
+  "type": "output_item.added",
+  "item": {
+    "id": "item_tool_01",
+    "type": "function_call",
+    "source_kind": "desktop_local",
+    "source_label": "张总的办公室电脑",
+    "name": "pc_batch_extract_docs",
+    "title": "批量解析桌面房屋检测 PDF"
+  }
+}

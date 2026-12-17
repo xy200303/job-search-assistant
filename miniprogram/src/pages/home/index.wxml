@@ -1,0 +1,62 @@
+<view class="home">
+  <view class="actions">
+    <button disabled="{{busy}}" bindtap="history">{{labels.history}}</button>
+    <button disabled="{{busy}}" bindtap="newChat">{{labels.new}}</button>
+  </view>
+  <scroll-view wx:if="{{listing}}" class="stream" type="list" scroll-y>
+    <button disabled="{{busy}}" bindtap="close">{{labels.cancel}}</button>
+    <view wx:if="{{!history.length}}" class="hint">{{labels.empty}}</view>
+    <button wx:for="{{history}}" wx:key="id" class="row" data-id="{{item.id}}" disabled="{{busy}}" bindtap="open">{{item.title}}</button>
+    <button wx:if="{{more}}" disabled="{{busy}}" bindtap="more">{{labels.more}}</button>
+  </scroll-view>
+  <block wx:else>
+    <view wx:if="{{!chat}}" class="welcome">
+      <view class="heading">{{labels.welcome}}</view>
+      <view class="hint">{{labels.subtitle}}</view>
+    </view>
+    <block wx:else>
+      <view class="actions">
+        <view class="row">{{chat.title}}</view>
+        <button disabled="{{busy}}" bindtap="rename">{{labels.rename}}</button>
+        <button disabled="{{busy}}" bindtap="remove">{{labels.delete}}</button>
+      </view>
+      <scroll-view class="stream" type="list" scroll-y scroll-into-view="{{scrollTo}}">
+        <view wx:for="{{chat.messages}}" wx:key="index" id="msg-{{index}}" class="message {{item.role}}">
+          <view>{{item.content}}</view>
+          <view class="job-results" wx:if="{{item.role === 'assistant' && item.job_search}}">
+            <view class="job-name">{{labels.jobResults}} · {{item.job_search.query}}</view>
+            <view wx:if="{{!item.job_search.results.length}}">{{labels.noJobs}}</view>
+            <view class="job-row" wx:for="{{item.job_search.results}}" wx:for-item="job" wx:key="id">
+              <view class="job-name">{{job.title}}</view>
+              <view class="job-pay">{{labels.jobPay}} · {{job.salary || labels.unspecified}}</view>
+              <view class="job-name">{{job.company || labels.unspecified}}</view>
+              <view>{{labels.jobCity}} · {{job.cities || labels.unspecified}}</view>
+              <view>{{labels.jobEducation}} · {{job.education || labels.unspecified}}</view>
+              <view>{{labels.jobIndustry}} · {{job.industry || labels.unspecified}}</view>
+            </view>
+            <view wx:if="{{item.job_search.has_more}}">{{labels.firstFive}}</view>
+            <view>{{labels.snapshot}} · {{item.job_search.version}}</view>
+          </view>
+        </view>
+      </scroll-view>
+    </block>
+    <view wx:if="{{recovery}}" class="sync-note">
+      <view>{{labels[recovery]}}</view>
+      <button wx:if="{{recovery === 'syncFailed'}}" disabled="{{busy}}" bindtap="retrySync">{{labels.sync}}</button>
+      <button wx:if="{{recovery === 'gone'}}" disabled="{{busy}}" bindtap="keepDraft">{{labels.keepDraft}}</button>
+    </view>
+    <view class="composer">
+      <textarea value="{{text}}" maxlength="4000" disabled="{{busy}}" bindinput="input" placeholder="{{labels.input}}" />
+      <view class="actions">
+        <button bindtap="resume">{{labels.upload}}</button>
+        <button class="send" loading="{{busy}}" disabled="{{busy || !text || recovery === 'syncFailed' || recovery === 'gone'}}" bindtap="send">{{busy ? labels.busy : labels.send}}</button>
+      </view>
+    </view>
+    <view class="hint">{{labels.cloudNotice}}</view>
+    <view wx:if="{{!chat}}" class="scenes">
+      <view class="section">{{labels.scenes}}</view>
+      <view class="pair"><button bindtap="coach">{{labels.coach}}</button><button bindtap="match">{{labels.match}}</button></view>
+      <view class="pair"><button bindtap="network">{{labels.network}}</button><button bindtap="assessment">{{labels.assessment}}</button></view>
+    </view>
+  </block>
+</view>

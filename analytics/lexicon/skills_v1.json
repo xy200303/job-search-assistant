@@ -1,0 +1,3328 @@
+{
+  "version": "draft-2026.12-v1",
+  "description": "基于职优越 5 万条招聘数据和常见岗位技能整理的项目自建草稿，等待人工审核。",
+  "skills": [
+    {
+      "code": "ai",
+      "name": "人工智能",
+      "aliases": [
+        "人工智能",
+        "AI"
+      ],
+      "category": "人工智能",
+      "general": false
+    },
+    {
+      "code": "machine_learning",
+      "name": "机器学习",
+      "aliases": [
+        "机器学习",
+        "Machine Learning",
+        "ML"
+      ],
+      "category": "人工智能",
+      "general": false
+    },
+    {
+      "code": "deep_learning",
+      "name": "深度学习",
+      "aliases": [
+        "深度学习",
+        "Deep Learning"
+      ],
+      "category": "人工智能",
+      "general": false
+    },
+    {
+      "code": "nlp",
+      "name": "自然语言处理",
+      "aliases": [
+        "自然语言处理",
+        "NLP"
+      ],
+      "category": "人工智能",
+      "general": false
+    },
+    {
+      "code": "computer_vision",
+      "name": "计算机视觉",
+      "aliases": [
+        "计算机视觉",
+        "Computer Vision"
+      ],
+      "category": "人工智能",
+      "general": false
+    },
+    {
+      "code": "llm",
+      "name": "大语言模型",
+      "aliases": [
+        "大语言模型",
+        "大模型",
+        "LLM",
+        "Large Language Model"
+      ],
+      "category": "人工智能",
+      "general": false
+    },
+    {
+      "code": "aigc",
+      "name": "生成式人工智能",
+      "aliases": [
+        "生成式人工智能",
+        "AIGC",
+        "生成式AI"
+      ],
+      "category": "人工智能",
+      "general": false
+    },
+    {
+      "code": "rag",
+      "name": "检索增强生成",
+      "aliases": [
+        "检索增强生成",
+        "RAG"
+      ],
+      "category": "人工智能",
+      "general": false
+    },
+    {
+      "code": "agent",
+      "name": "智能体",
+      "aliases": [
+        "智能体",
+        "Agent",
+        "Agentic"
+      ],
+      "category": "人工智能",
+      "general": false
+    },
+    {
+      "code": "prompt_engineering",
+      "name": "提示词工程",
+      "aliases": [
+        "提示词工程",
+        "提示词",
+        "Prompt Engineering",
+        "Prompt"
+      ],
+      "category": "人工智能",
+      "general": false
+    },
+    {
+      "code": "model_tuning",
+      "name": "模型微调",
+      "aliases": [
+        "模型微调",
+        "微调",
+        "Fine-tuning",
+        "Fine-tune",
+        "SFT"
+      ],
+      "category": "人工智能",
+      "general": false
+    },
+    {
+      "code": "reinforcement_learning",
+      "name": "强化学习",
+      "aliases": [
+        "强化学习",
+        "Reinforcement Learning"
+      ],
+      "category": "人工智能",
+      "general": false
+    },
+    {
+      "code": "rlhf",
+      "name": "人类反馈强化学习",
+      "aliases": [
+        "人类反馈强化学习",
+        "RLHF"
+      ],
+      "category": "人工智能",
+      "general": false
+    },
+    {
+      "code": "tensorflow",
+      "name": "TensorFlow",
+      "aliases": [
+        "TensorFlow"
+      ],
+      "category": "人工智能",
+      "general": false
+    },
+    {
+      "code": "pytorch",
+      "name": "PyTorch",
+      "aliases": [
+        "PyTorch"
+      ],
+      "category": "人工智能",
+      "general": false
+    },
+    {
+      "code": "transformer",
+      "name": "Transformer",
+      "aliases": [
+        "Transformer"
+      ],
+      "category": "人工智能",
+      "general": false
+    },
+    {
+      "code": "cuda",
+      "name": "CUDA",
+      "aliases": [
+        "CUDA"
+      ],
+      "category": "人工智能",
+      "general": false
+    },
+    {
+      "code": "vector_database",
+      "name": "向量数据库",
+      "aliases": [
+        "向量数据库",
+        "Vector Database"
+      ],
+      "category": "人工智能",
+      "general": false
+    },
+    {
+      "code": "speech_recognition",
+      "name": "语音识别",
+      "aliases": [
+        "语音识别",
+        "Speech Recognition",
+        "ASR"
+      ],
+      "category": "人工智能",
+      "general": false
+    },
+    {
+      "code": "recommender_system",
+      "name": "推荐系统",
+      "aliases": [
+        "推荐系统",
+        "推荐算法"
+      ],
+      "category": "人工智能",
+      "general": false
+    },
+    {
+      "code": "knowledge_graph",
+      "name": "知识图谱",
+      "aliases": [
+        "知识图谱",
+        "Knowledge Graph"
+      ],
+      "category": "人工智能",
+      "general": false
+    },
+    {
+      "code": "multimodal",
+      "name": "多模态",
+      "aliases": [
+        "多模态",
+        "Multimodal"
+      ],
+      "category": "人工智能",
+      "general": false
+    },
+    {
+      "code": "python",
+      "name": "Python",
+      "aliases": [
+        "Python",
+        "Python3"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "java",
+      "name": "Java",
+      "aliases": [
+        "Java"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "javascript",
+      "name": "JavaScript",
+      "aliases": [
+        "JavaScript",
+        "JS"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "typescript",
+      "name": "TypeScript",
+      "aliases": [
+        "TypeScript"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "go",
+      "name": "Go",
+      "aliases": [
+        "Go",
+        "Golang"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "c",
+      "name": "C语言",
+      "aliases": [
+        "C语言",
+        "C"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "cpp",
+      "name": "C++",
+      "aliases": [
+        "C++",
+        "CPP"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "csharp",
+      "name": "C#",
+      "aliases": [
+        "C#",
+        "C Sharp"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "php",
+      "name": "PHP",
+      "aliases": [
+        "PHP"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "ruby",
+      "name": "Ruby",
+      "aliases": [
+        "Ruby"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "swift",
+      "name": "Swift",
+      "aliases": [
+        "Swift"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "kotlin",
+      "name": "Kotlin",
+      "aliases": [
+        "Kotlin"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "objective_c",
+      "name": "Objective-C",
+      "aliases": [
+        "Objective-C",
+        "ObjC"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "rust",
+      "name": "Rust",
+      "aliases": [
+        "Rust"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "scala",
+      "name": "Scala",
+      "aliases": [
+        "Scala"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "r_lang",
+      "name": "R语言",
+      "aliases": [
+        "R语言",
+        "RStudio"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "matlab",
+      "name": "MATLAB",
+      "aliases": [
+        "MATLAB"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "shell",
+      "name": "Shell",
+      "aliases": [
+        "Shell",
+        "Bash",
+        "Shell脚本",
+        "PowerShell"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "html",
+      "name": "HTML",
+      "aliases": [
+        "HTML",
+        "HTML5"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "css",
+      "name": "CSS",
+      "aliases": [
+        "CSS",
+        "CSS3"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "dart",
+      "name": "Dart",
+      "aliases": [
+        "Dart"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "lua",
+      "name": "Lua",
+      "aliases": [
+        "Lua"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "perl",
+      "name": "Perl",
+      "aliases": [
+        "Perl"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "visual_basic",
+      "name": "Visual Basic",
+      "aliases": [
+        "Visual Basic",
+        "VB",
+        "VBA"
+      ],
+      "category": "编程语言",
+      "general": false
+    },
+    {
+      "code": "react",
+      "name": "React",
+      "aliases": [
+        "React",
+        "React.js",
+        "ReactJS"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "vue",
+      "name": "Vue",
+      "aliases": [
+        "Vue",
+        "Vue.js",
+        "Vue2",
+        "Vue3"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "angular",
+      "name": "Angular",
+      "aliases": [
+        "Angular",
+        "AngularJS"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "nodejs",
+      "name": "Node.js",
+      "aliases": [
+        "Node.js",
+        "NodeJS"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "nextjs",
+      "name": "Next.js",
+      "aliases": [
+        "Next.js",
+        "NextJS"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "jquery",
+      "name": "jQuery",
+      "aliases": [
+        "jQuery"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "spring",
+      "name": "Spring",
+      "aliases": [
+        "Spring",
+        "Spring Boot",
+        "Spring Cloud",
+        "Spring MVC"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "django",
+      "name": "Django",
+      "aliases": [
+        "Django"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "flask",
+      "name": "Flask",
+      "aliases": [
+        "Flask"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "fastapi",
+      "name": "FastAPI",
+      "aliases": [
+        "FastAPI"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "laravel",
+      "name": "Laravel",
+      "aliases": [
+        "Laravel"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "aspnet",
+      "name": "ASP.NET",
+      "aliases": [
+        "ASP.NET",
+        "ASP.NET Core"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "dotnet",
+      "name": ".NET",
+      "aliases": [
+        ".NET",
+        ".NET Core"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "restful_api",
+      "name": "RESTful API",
+      "aliases": [
+        "RESTful API",
+        "REST API",
+        "RESTful"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "graphql",
+      "name": "GraphQL",
+      "aliases": [
+        "GraphQL"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "microservices",
+      "name": "微服务",
+      "aliases": [
+        "微服务",
+        "Microservices"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "distributed_systems",
+      "name": "分布式系统",
+      "aliases": [
+        "分布式系统",
+        "Distributed Systems"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "software_testing",
+      "name": "软件测试",
+      "aliases": [
+        "软件测试",
+        "测试用例"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "test_automation",
+      "name": "自动化测试",
+      "aliases": [
+        "自动化测试",
+        "Automated Testing"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "selenium",
+      "name": "Selenium",
+      "aliases": [
+        "Selenium"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "junit",
+      "name": "JUnit",
+      "aliases": [
+        "JUnit"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "android",
+      "name": "Android",
+      "aliases": [
+        "Android",
+        "安卓"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "ios",
+      "name": "iOS",
+      "aliases": [
+        "iOS",
+        "iOS开发"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "flutter",
+      "name": "Flutter",
+      "aliases": [
+        "Flutter"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "react_native",
+      "name": "React Native",
+      "aliases": [
+        "React Native"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "wechat_miniprogram",
+      "name": "微信小程序",
+      "aliases": [
+        "微信小程序",
+        "小程序开发",
+        "微信小程序开发"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "unity",
+      "name": "Unity",
+      "aliases": [
+        "Unity",
+        "Unity3D"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "unreal_engine",
+      "name": "Unreal Engine",
+      "aliases": [
+        "Unreal Engine",
+        "UE4",
+        "UE5"
+      ],
+      "category": "软件开发",
+      "general": false
+    },
+    {
+      "code": "data_analysis",
+      "name": "数据分析",
+      "aliases": [
+        "数据分析",
+        "Data Analysis"
+      ],
+      "category": "数据与统计",
+      "general": false
+    },
+    {
+      "code": "data_mining",
+      "name": "数据挖掘",
+      "aliases": [
+        "数据挖掘",
+        "Data Mining"
+      ],
+      "category": "数据与统计",
+      "general": false
+    },
+    {
+      "code": "data_modeling",
+      "name": "数据建模",
+      "aliases": [
+        "数据建模",
+        "维度建模"
+      ],
+      "category": "数据与统计",
+      "general": false
+    },
+    {
+      "code": "statistics",
+      "name": "统计分析",
+      "aliases": [
+        "统计分析",
+        "统计",
+        "Statistics"
+      ],
+      "category": "数据与统计",
+      "general": false
+    },
+    {
+      "code": "data_visualization",
+      "name": "数据可视化",
+      "aliases": [
+        "数据可视化",
+        "Data Visualization"
+      ],
+      "category": "数据与统计",
+      "general": false
+    },
+    {
+      "code": "etl",
+      "name": "ETL",
+      "aliases": [
+        "ETL"
+      ],
+      "category": "数据与统计",
+      "general": false
+    },
+    {
+      "code": "data_warehouse",
+      "name": "数据仓库",
+      "aliases": [
+        "数据仓库",
+        "Data Warehouse"
+      ],
+      "category": "数据与统计",
+      "general": false
+    },
+    {
+      "code": "data_governance",
+      "name": "数据治理",
+      "aliases": [
+        "数据治理"
+      ],
+      "category": "数据与统计",
+      "general": false
+    },
+    {
+      "code": "metrics_system",
+      "name": "指标体系",
+      "aliases": [
+        "指标体系",
+        "指标设计"
+      ],
+      "category": "数据与统计",
+      "general": false
+    },
+    {
+      "code": "ab_testing",
+      "name": "A/B测试",
+      "aliases": [
+        "A/B测试",
+        "AB测试",
+        "A/B Test"
+      ],
+      "category": "数据与统计",
+      "general": false
+    },
+    {
+      "code": "user_profile",
+      "name": "用户画像",
+      "aliases": [
+        "用户画像",
+        "用户标签"
+      ],
+      "category": "数据与统计",
+      "general": false
+    },
+    {
+      "code": "data_cleaning",
+      "name": "数据清洗",
+      "aliases": [
+        "数据清洗",
+        "Data Cleaning"
+      ],
+      "category": "数据与统计",
+      "general": false
+    },
+    {
+      "code": "business_intelligence",
+      "name": "商业智能",
+      "aliases": [
+        "商业智能",
+        "BI"
+      ],
+      "category": "数据与统计",
+      "general": false
+    },
+    {
+      "code": "tableau",
+      "name": "Tableau",
+      "aliases": [
+        "Tableau"
+      ],
+      "category": "数据与统计",
+      "general": false
+    },
+    {
+      "code": "power_bi",
+      "name": "Power BI",
+      "aliases": [
+        "Power BI",
+        "PowerBI"
+      ],
+      "category": "数据与统计",
+      "general": false
+    },
+    {
+      "code": "spss",
+      "name": "SPSS",
+      "aliases": [
+        "SPSS"
+      ],
+      "category": "数据与统计",
+      "general": false
+    },
+    {
+      "code": "sas",
+      "name": "SAS",
+      "aliases": [
+        "SAS"
+      ],
+      "category": "数据与统计",
+      "general": false
+    },
+    {
+      "code": "echarts",
+      "name": "ECharts",
+      "aliases": [
+        "ECharts"
+      ],
+      "category": "数据与统计",
+      "general": false
+    },
+    {
+      "code": "sql",
+      "name": "SQL",
+      "aliases": [
+        "SQL",
+        "SQL语言"
+      ],
+      "category": "数据库",
+      "general": false
+    },
+    {
+      "code": "mysql",
+      "name": "MySQL",
+      "aliases": [
+        "MySQL"
+      ],
+      "category": "数据库",
+      "general": false
+    },
+    {
+      "code": "postgresql",
+      "name": "PostgreSQL",
+      "aliases": [
+        "PostgreSQL",
+        "Postgres"
+      ],
+      "category": "数据库",
+      "general": false
+    },
+    {
+      "code": "oracle_db",
+      "name": "Oracle",
+      "aliases": [
+        "Oracle",
+        "Oracle数据库"
+      ],
+      "category": "数据库",
+      "general": false
+    },
+    {
+      "code": "sql_server",
+      "name": "SQL Server",
+      "aliases": [
+        "SQL Server",
+        "MSSQL"
+      ],
+      "category": "数据库",
+      "general": false
+    },
+    {
+      "code": "mongodb",
+      "name": "MongoDB",
+      "aliases": [
+        "MongoDB",
+        "Mongo"
+      ],
+      "category": "数据库",
+      "general": false
+    },
+    {
+      "code": "redis",
+      "name": "Redis",
+      "aliases": [
+        "Redis"
+      ],
+      "category": "数据库",
+      "general": false
+    },
+    {
+      "code": "elasticsearch",
+      "name": "Elasticsearch",
+      "aliases": [
+        "Elasticsearch"
+      ],
+      "category": "数据库",
+      "general": false
+    },
+    {
+      "code": "word",
+      "name": "Word",
+      "aliases": [
+        "Word",
+        "Microsoft Word"
+      ],
+      "category": "办公软件",
+      "general": false
+    },
+    {
+      "code": "excel",
+      "name": "Excel",
+      "aliases": [
+        "Excel",
+        "Microsoft Excel"
+      ],
+      "category": "办公软件",
+      "general": false
+    },
+    {
+      "code": "powerpoint",
+      "name": "PowerPoint",
+      "aliases": [
+        "PowerPoint",
+        "PPT",
+        "Microsoft PowerPoint"
+      ],
+      "category": "办公软件",
+      "general": false
+    },
+    {
+      "code": "office_suite",
+      "name": "Office办公软件",
+      "aliases": [
+        "Office办公软件",
+        "Office",
+        "MS Office",
+        "Microsoft Office"
+      ],
+      "category": "办公软件",
+      "general": false
+    },
+    {
+      "code": "wps",
+      "name": "WPS",
+      "aliases": [
+        "WPS",
+        "WPS Office"
+      ],
+      "category": "办公软件",
+      "general": false
+    },
+    {
+      "code": "visio",
+      "name": "Visio",
+      "aliases": [
+        "Visio"
+      ],
+      "category": "办公软件",
+      "general": false
+    },
+    {
+      "code": "photoshop",
+      "name": "Photoshop",
+      "aliases": [
+        "Photoshop",
+        "PS"
+      ],
+      "category": "设计与创意",
+      "general": false
+    },
+    {
+      "code": "illustrator",
+      "name": "Illustrator",
+      "aliases": [
+        "Illustrator",
+        "Adobe Illustrator"
+      ],
+      "category": "设计与创意",
+      "general": false
+    },
+    {
+      "code": "figma",
+      "name": "Figma",
+      "aliases": [
+        "Figma"
+      ],
+      "category": "设计与创意",
+      "general": false
+    },
+    {
+      "code": "axure",
+      "name": "Axure",
+      "aliases": [
+        "Axure",
+        "Axure RP"
+      ],
+      "category": "设计与创意",
+      "general": false
+    },
+    {
+      "code": "ui_design",
+      "name": "UI设计",
+      "aliases": [
+        "UI设计",
+        "UI",
+        "用户界面设计"
+      ],
+      "category": "设计与创意",
+      "general": false
+    },
+    {
+      "code": "ux_design",
+      "name": "UX设计",
+      "aliases": [
+        "UX设计",
+        "UX",
+        "用户体验设计"
+      ],
+      "category": "设计与创意",
+      "general": false
+    },
+    {
+      "code": "interaction_design",
+      "name": "交互设计",
+      "aliases": [
+        "交互设计",
+        "Interaction Design"
+      ],
+      "category": "设计与创意",
+      "general": false
+    },
+    {
+      "code": "graphic_design",
+      "name": "平面设计",
+      "aliases": [
+        "平面设计",
+        "Graphic Design"
+      ],
+      "category": "设计与创意",
+      "general": false
+    },
+    {
+      "code": "visual_design",
+      "name": "视觉设计",
+      "aliases": [
+        "视觉设计",
+        "Visual Design"
+      ],
+      "category": "设计与创意",
+      "general": false
+    },
+    {
+      "code": "video_editing",
+      "name": "视频剪辑",
+      "aliases": [
+        "视频剪辑",
+        "视频编辑"
+      ],
+      "category": "设计与创意",
+      "general": false
+    },
+    {
+      "code": "premiere",
+      "name": "Premiere Pro",
+      "aliases": [
+        "Premiere Pro",
+        "Premiere"
+      ],
+      "category": "设计与创意",
+      "general": false
+    },
+    {
+      "code": "after_effects",
+      "name": "After Effects",
+      "aliases": [
+        "After Effects"
+      ],
+      "category": "设计与创意",
+      "general": false
+    },
+    {
+      "code": "three_d_modeling",
+      "name": "3D建模",
+      "aliases": [
+        "3D建模",
+        "三维建模"
+      ],
+      "category": "设计与创意",
+      "general": false
+    },
+    {
+      "code": "cinema4d",
+      "name": "Cinema 4D",
+      "aliases": [
+        "Cinema 4D",
+        "C4D"
+      ],
+      "category": "设计与创意",
+      "general": false
+    },
+    {
+      "code": "sketchup",
+      "name": "SketchUp",
+      "aliases": [
+        "SketchUp"
+      ],
+      "category": "设计与创意",
+      "general": false
+    },
+    {
+      "code": "three_ds_max",
+      "name": "3ds Max",
+      "aliases": [
+        "3ds Max",
+        "3DMAX"
+      ],
+      "category": "设计与创意",
+      "general": false
+    },
+    {
+      "code": "maya",
+      "name": "Maya",
+      "aliases": [
+        "Maya"
+      ],
+      "category": "设计与创意",
+      "general": false
+    },
+    {
+      "code": "blender",
+      "name": "Blender",
+      "aliases": [
+        "Blender"
+      ],
+      "category": "设计与创意",
+      "general": false
+    },
+    {
+      "code": "photography",
+      "name": "摄影",
+      "aliases": [
+        "摄影",
+        "Photography"
+      ],
+      "category": "设计与创意",
+      "general": false
+    },
+    {
+      "code": "copywriting",
+      "name": "文案撰写",
+      "aliases": [
+        "文案撰写",
+        "文案",
+        "Copywriting"
+      ],
+      "category": "设计与创意",
+      "general": false
+    },
+    {
+      "code": "content_planning",
+      "name": "内容策划",
+      "aliases": [
+        "内容策划",
+        "Content Planning"
+      ],
+      "category": "设计与创意",
+      "general": false
+    },
+    {
+      "code": "creative_planning",
+      "name": "创意策划",
+      "aliases": [
+        "创意策划",
+        "Creative Planning"
+      ],
+      "category": "设计与创意",
+      "general": false
+    },
+    {
+      "code": "cad",
+      "name": "CAD",
+      "aliases": [
+        "CAD"
+      ],
+      "category": "工程与制造",
+      "general": false
+    },
+    {
+      "code": "solidworks",
+      "name": "SolidWorks",
+      "aliases": [
+        "SolidWorks",
+        "Solid Works"
+      ],
+      "category": "工程与制造",
+      "general": false
+    },
+    {
+      "code": "catia",
+      "name": "CATIA",
+      "aliases": [
+        "CATIA"
+      ],
+      "category": "工程与制造",
+      "general": false
+    },
+    {
+      "code": "ug_nx",
+      "name": "UG/NX",
+      "aliases": [
+        "UG/NX",
+        "UG",
+        "NX"
+      ],
+      "category": "工程与制造",
+      "general": false
+    },
+    {
+      "code": "creo",
+      "name": "Creo",
+      "aliases": [
+        "Creo",
+        "Pro/E",
+        "ProE"
+      ],
+      "category": "工程与制造",
+      "general": false
+    },
+    {
+      "code": "ansys",
+      "name": "ANSYS",
+      "aliases": [
+        "ANSYS"
+      ],
+      "category": "工程与制造",
+      "general": false
+    },
+    {
+      "code": "mechanical_design",
+      "name": "机械设计",
+      "aliases": [
+        "机械设计",
+        "Mechanical Design"
+      ],
+      "category": "工程与制造",
+      "general": false
+    },
+    {
+      "code": "mold_design",
+      "name": "模具设计",
+      "aliases": [
+        "模具设计",
+        "Mold Design"
+      ],
+      "category": "工程与制造",
+      "general": false
+    },
+    {
+      "code": "process_engineering",
+      "name": "工艺工程",
+      "aliases": [
+        "工艺工程",
+        "工艺设计",
+        "Process Engineering"
+      ],
+      "category": "工程与制造",
+      "general": false
+    },
+    {
+      "code": "production_management",
+      "name": "生产管理",
+      "aliases": [
+        "生产管理",
+        "Production Management"
+      ],
+      "category": "工程与制造",
+      "general": false
+    },
+    {
+      "code": "equipment_maintenance",
+      "name": "设备维护",
+      "aliases": [
+        "设备维护",
+        "设备管理"
+      ],
+      "category": "工程与制造",
+      "general": false
+    },
+    {
+      "code": "quality_management",
+      "name": "质量管理",
+      "aliases": [
+        "质量管理",
+        "Quality Management"
+      ],
+      "category": "工程与制造",
+      "general": false
+    },
+    {
+      "code": "quality_control",
+      "name": "质量控制",
+      "aliases": [
+        "质量控制",
+        "Quality Control",
+        "QC"
+      ],
+      "category": "工程与制造",
+      "general": false
+    },
+    {
+      "code": "six_sigma",
+      "name": "六西格玛",
+      "aliases": [
+        "六西格玛",
+        "Six Sigma"
+      ],
+      "category": "工程与制造",
+      "general": false
+    },
+    {
+      "code": "lean_production",
+      "name": "精益生产",
+      "aliases": [
+        "精益生产",
+        "Lean Manufacturing"
+      ],
+      "category": "工程与制造",
+      "general": false
+    },
+    {
+      "code": "cnc",
+      "name": "数控加工",
+      "aliases": [
+        "数控加工",
+        "CNC",
+        "数控"
+      ],
+      "category": "工程与制造",
+      "general": false
+    },
+    {
+      "code": "welding",
+      "name": "焊接工艺",
+      "aliases": [
+        "焊接工艺",
+        "Welding"
+      ],
+      "category": "工程与制造",
+      "general": false
+    },
+    {
+      "code": "pcb",
+      "name": "PCB",
+      "aliases": [
+        "PCB"
+      ],
+      "category": "电气与电子",
+      "general": false
+    },
+    {
+      "code": "plc",
+      "name": "PLC",
+      "aliases": [
+        "PLC"
+      ],
+      "category": "电气与电子",
+      "general": false
+    },
+    {
+      "code": "fpga",
+      "name": "FPGA",
+      "aliases": [
+        "FPGA"
+      ],
+      "category": "电气与电子",
+      "general": false
+    },
+    {
+      "code": "verilog",
+      "name": "Verilog",
+      "aliases": [
+        "Verilog"
+      ],
+      "category": "电气与电子",
+      "general": false
+    },
+    {
+      "code": "vhdl",
+      "name": "VHDL",
+      "aliases": [
+        "VHDL"
+      ],
+      "category": "电气与电子",
+      "general": false
+    },
+    {
+      "code": "eda",
+      "name": "EDA",
+      "aliases": [
+        "EDA",
+        "EDA工具"
+      ],
+      "category": "电气与电子",
+      "general": false
+    },
+    {
+      "code": "microcontroller",
+      "name": "单片机",
+      "aliases": [
+        "单片机",
+        "MCU"
+      ],
+      "category": "电气与电子",
+      "general": false
+    },
+    {
+      "code": "embedded",
+      "name": "嵌入式",
+      "aliases": [
+        "嵌入式",
+        "Embedded"
+      ],
+      "category": "电气与电子",
+      "general": false
+    },
+    {
+      "code": "circuit_design",
+      "name": "电路设计",
+      "aliases": [
+        "电路设计",
+        "Circuit Design"
+      ],
+      "category": "电气与电子",
+      "general": false
+    },
+    {
+      "code": "hardware_debug",
+      "name": "硬件调试",
+      "aliases": [
+        "硬件调试",
+        "硬件测试"
+      ],
+      "category": "电气与电子",
+      "general": false
+    },
+    {
+      "code": "communication_protocol",
+      "name": "通信协议",
+      "aliases": [
+        "通信协议",
+        "Communication Protocol"
+      ],
+      "category": "电气与电子",
+      "general": false
+    },
+    {
+      "code": "signal_processing",
+      "name": "信号处理",
+      "aliases": [
+        "信号处理",
+        "Signal Processing"
+      ],
+      "category": "电气与电子",
+      "general": false
+    },
+    {
+      "code": "electrical_design",
+      "name": "电气设计",
+      "aliases": [
+        "电气设计",
+        "Electrical Design"
+      ],
+      "category": "电气与电子",
+      "general": false
+    },
+    {
+      "code": "industrial_automation",
+      "name": "工业自动化",
+      "aliases": [
+        "工业自动化",
+        "Industrial Automation"
+      ],
+      "category": "电气与电子",
+      "general": false
+    },
+    {
+      "code": "robotics",
+      "name": "机器人",
+      "aliases": [
+        "机器人",
+        "Robotics"
+      ],
+      "category": "电气与电子",
+      "general": false
+    },
+    {
+      "code": "autocad",
+      "name": "AutoCAD",
+      "aliases": [
+        "AutoCAD"
+      ],
+      "category": "土木与建筑",
+      "general": false
+    },
+    {
+      "code": "revit",
+      "name": "Revit",
+      "aliases": [
+        "Revit"
+      ],
+      "category": "土木与建筑",
+      "general": false
+    },
+    {
+      "code": "bim",
+      "name": "BIM",
+      "aliases": [
+        "BIM"
+      ],
+      "category": "土木与建筑",
+      "general": false
+    },
+    {
+      "code": "pkpm",
+      "name": "PKPM",
+      "aliases": [
+        "PKPM"
+      ],
+      "category": "土木与建筑",
+      "general": false
+    },
+    {
+      "code": "glodon",
+      "name": "广联达",
+      "aliases": [
+        "广联达",
+        "Glodon"
+      ],
+      "category": "土木与建筑",
+      "general": false
+    },
+    {
+      "code": "architectural_design",
+      "name": "建筑设计",
+      "aliases": [
+        "建筑设计",
+        "Architectural Design"
+      ],
+      "category": "土木与建筑",
+      "general": false
+    },
+    {
+      "code": "construction_management",
+      "name": "施工管理",
+      "aliases": [
+        "施工管理",
+        "Construction Management"
+      ],
+      "category": "土木与建筑",
+      "general": false
+    },
+    {
+      "code": "engineering_survey",
+      "name": "工程测量",
+      "aliases": [
+        "工程测量",
+        "Engineering Surveying"
+      ],
+      "category": "土木与建筑",
+      "general": false
+    },
+    {
+      "code": "cost_engineering",
+      "name": "工程造价",
+      "aliases": [
+        "工程造价",
+        "工程造价管理"
+      ],
+      "category": "土木与建筑",
+      "general": false
+    },
+    {
+      "code": "bidding",
+      "name": "招投标",
+      "aliases": [
+        "招投标",
+        "招标",
+        "投标"
+      ],
+      "category": "土木与建筑",
+      "general": false
+    },
+    {
+      "code": "engineering_supervision",
+      "name": "工程监理",
+      "aliases": [
+        "工程监理",
+        "监理"
+      ],
+      "category": "土木与建筑",
+      "general": false
+    },
+    {
+      "code": "water_supply_drainage",
+      "name": "给排水",
+      "aliases": [
+        "给排水",
+        "Water Supply and Drainage"
+      ],
+      "category": "土木与建筑",
+      "general": false
+    },
+    {
+      "code": "hvac",
+      "name": "暖通",
+      "aliases": [
+        "暖通",
+        "HVAC"
+      ],
+      "category": "土木与建筑",
+      "general": false
+    },
+    {
+      "code": "building_construction",
+      "name": "建筑施工",
+      "aliases": [
+        "建筑施工",
+        "建筑施工技术"
+      ],
+      "category": "土木与建筑",
+      "general": false
+    },
+    {
+      "code": "accounting",
+      "name": "会计",
+      "aliases": [
+        "会计",
+        "Accounting"
+      ],
+      "category": "财务与金融",
+      "general": false
+    },
+    {
+      "code": "financial_analysis",
+      "name": "财务分析",
+      "aliases": [
+        "财务分析",
+        "Financial Analysis"
+      ],
+      "category": "财务与金融",
+      "general": false
+    },
+    {
+      "code": "auditing",
+      "name": "审计",
+      "aliases": [
+        "审计",
+        "Auditing"
+      ],
+      "category": "财务与金融",
+      "general": false
+    },
+    {
+      "code": "taxation",
+      "name": "税务",
+      "aliases": [
+        "税务",
+        "Tax"
+      ],
+      "category": "财务与金融",
+      "general": false
+    },
+    {
+      "code": "cost_management",
+      "name": "成本管理",
+      "aliases": [
+        "成本管理",
+        "Cost Management"
+      ],
+      "category": "财务与金融",
+      "general": false
+    },
+    {
+      "code": "budget_management",
+      "name": "预算管理",
+      "aliases": [
+        "预算管理",
+        "Budgeting"
+      ],
+      "category": "财务与金融",
+      "general": false
+    },
+    {
+      "code": "financial_modeling",
+      "name": "财务建模",
+      "aliases": [
+        "财务建模",
+        "Financial Modeling"
+      ],
+      "category": "财务与金融",
+      "general": false
+    },
+    {
+      "code": "risk_management",
+      "name": "风险管理",
+      "aliases": [
+        "风险管理",
+        "风控",
+        "Risk Management"
+      ],
+      "category": "财务与金融",
+      "general": false
+    },
+    {
+      "code": "compliance_management",
+      "name": "合规管理",
+      "aliases": [
+        "合规管理",
+        "合规",
+        "Compliance"
+      ],
+      "category": "财务与金融",
+      "general": false
+    },
+    {
+      "code": "investment_analysis",
+      "name": "投资分析",
+      "aliases": [
+        "投资分析",
+        "Investment Analysis"
+      ],
+      "category": "财务与金融",
+      "general": false
+    },
+    {
+      "code": "securities_analysis",
+      "name": "证券分析",
+      "aliases": [
+        "证券分析",
+        "证券研究"
+      ],
+      "category": "财务与金融",
+      "general": false
+    },
+    {
+      "code": "valuation",
+      "name": "估值建模",
+      "aliases": [
+        "估值建模",
+        "估值"
+      ],
+      "category": "财务与金融",
+      "general": false
+    },
+    {
+      "code": "credit_business",
+      "name": "信贷业务",
+      "aliases": [
+        "信贷业务",
+        "信贷"
+      ],
+      "category": "财务与金融",
+      "general": false
+    },
+    {
+      "code": "insurance_business",
+      "name": "保险业务",
+      "aliases": [
+        "保险业务",
+        "保险产品",
+        "保险销售",
+        "保险学",
+        "保险行业",
+        "Insurance"
+      ],
+      "category": "财务与金融",
+      "general": false
+    },
+    {
+      "code": "cpa",
+      "name": "CPA",
+      "aliases": [
+        "CPA",
+        "注册会计师"
+      ],
+      "category": "财务与金融",
+      "general": false
+    },
+    {
+      "code": "cfa",
+      "name": "CFA",
+      "aliases": [
+        "CFA",
+        "特许金融分析师"
+      ],
+      "category": "财务与金融",
+      "general": false
+    },
+    {
+      "code": "frm",
+      "name": "FRM",
+      "aliases": [
+        "FRM"
+      ],
+      "category": "财务与金融",
+      "general": false
+    },
+    {
+      "code": "acca",
+      "name": "ACCA",
+      "aliases": [
+        "ACCA"
+      ],
+      "category": "财务与金融",
+      "general": false
+    },
+    {
+      "code": "marketing",
+      "name": "市场营销",
+      "aliases": [
+        "市场营销",
+        "Marketing"
+      ],
+      "category": "市场与销售",
+      "general": false
+    },
+    {
+      "code": "market_research",
+      "name": "市场调研",
+      "aliases": [
+        "市场调研",
+        "市场调查"
+      ],
+      "category": "市场与销售",
+      "general": false
+    },
+    {
+      "code": "market_analysis",
+      "name": "市场分析",
+      "aliases": [
+        "市场分析",
+        "Market Analysis"
+      ],
+      "category": "市场与销售",
+      "general": false
+    },
+    {
+      "code": "brand_planning",
+      "name": "品牌策划",
+      "aliases": [
+        "品牌策划",
+        "品牌推广"
+      ],
+      "category": "市场与销售",
+      "general": false
+    },
+    {
+      "code": "event_planning",
+      "name": "活动策划",
+      "aliases": [
+        "活动策划",
+        "Event Planning"
+      ],
+      "category": "市场与销售",
+      "general": false
+    },
+    {
+      "code": "business_negotiation",
+      "name": "商务谈判",
+      "aliases": [
+        "商务谈判",
+        "Negotiation"
+      ],
+      "category": "市场与销售",
+      "general": false
+    },
+    {
+      "code": "customer_development",
+      "name": "客户开发",
+      "aliases": [
+        "客户开发",
+        "客户拓展"
+      ],
+      "category": "市场与销售",
+      "general": false
+    },
+    {
+      "code": "channel_management",
+      "name": "渠道管理",
+      "aliases": [
+        "渠道管理",
+        "Channel Management"
+      ],
+      "category": "市场与销售",
+      "general": false
+    },
+    {
+      "code": "crm",
+      "name": "客户关系管理",
+      "aliases": [
+        "客户关系管理",
+        "CRM"
+      ],
+      "category": "市场与销售",
+      "general": false
+    },
+    {
+      "code": "sales_management",
+      "name": "销售管理",
+      "aliases": [
+        "销售管理",
+        "Sales Management"
+      ],
+      "category": "市场与销售",
+      "general": false
+    },
+    {
+      "code": "digital_marketing",
+      "name": "数字营销",
+      "aliases": [
+        "数字营销",
+        "Digital Marketing"
+      ],
+      "category": "市场与销售",
+      "general": false
+    },
+    {
+      "code": "advertising",
+      "name": "广告投放",
+      "aliases": [
+        "广告投放",
+        "广告优化"
+      ],
+      "category": "市场与销售",
+      "general": false
+    },
+    {
+      "code": "seo",
+      "name": "SEO",
+      "aliases": [
+        "SEO",
+        "搜索引擎优化"
+      ],
+      "category": "市场与销售",
+      "general": false
+    },
+    {
+      "code": "sem",
+      "name": "SEM",
+      "aliases": [
+        "SEM",
+        "搜索引擎营销"
+      ],
+      "category": "市场与销售",
+      "general": false
+    },
+    {
+      "code": "content_marketing",
+      "name": "内容营销",
+      "aliases": [
+        "内容营销",
+        "Content Marketing"
+      ],
+      "category": "市场与销售",
+      "general": false
+    },
+    {
+      "code": "public_relations",
+      "name": "公共关系",
+      "aliases": [
+        "公共关系",
+        "公关"
+      ],
+      "category": "市场与销售",
+      "general": false
+    },
+    {
+      "code": "kol",
+      "name": "KOL运营",
+      "aliases": [
+        "KOL运营",
+        "KOL",
+        "关键意见领袖"
+      ],
+      "category": "市场与销售",
+      "general": false
+    },
+    {
+      "code": "new_media_operation",
+      "name": "新媒体运营",
+      "aliases": [
+        "新媒体运营",
+        "New Media Operations"
+      ],
+      "category": "运营与客户",
+      "general": false
+    },
+    {
+      "code": "content_operation",
+      "name": "内容运营",
+      "aliases": [
+        "内容运营",
+        "Content Operations"
+      ],
+      "category": "运营与客户",
+      "general": false
+    },
+    {
+      "code": "user_operation",
+      "name": "用户运营",
+      "aliases": [
+        "用户运营",
+        "User Operations"
+      ],
+      "category": "运营与客户",
+      "general": false
+    },
+    {
+      "code": "community_operation",
+      "name": "社群运营",
+      "aliases": [
+        "社群运营",
+        "Community Operations"
+      ],
+      "category": "运营与客户",
+      "general": false
+    },
+    {
+      "code": "ecommerce_operation",
+      "name": "电商运营",
+      "aliases": [
+        "电商运营",
+        "E-commerce Operations"
+      ],
+      "category": "运营与客户",
+      "general": false
+    },
+    {
+      "code": "product_operation",
+      "name": "产品运营",
+      "aliases": [
+        "产品运营",
+        "Product Operations"
+      ],
+      "category": "运营与客户",
+      "general": false
+    },
+    {
+      "code": "customer_service",
+      "name": "客户服务",
+      "aliases": [
+        "客户服务",
+        "Customer Service",
+        "客服"
+      ],
+      "category": "运营与客户",
+      "general": false
+    },
+    {
+      "code": "customer_service_management",
+      "name": "客服管理",
+      "aliases": [
+        "客服管理",
+        "客服团队管理"
+      ],
+      "category": "运营与客户",
+      "general": false
+    },
+    {
+      "code": "short_video_operation",
+      "name": "短视频运营",
+      "aliases": [
+        "短视频运营",
+        "抖音运营",
+        "TikTok运营"
+      ],
+      "category": "运营与客户",
+      "general": false
+    },
+    {
+      "code": "recruiting",
+      "name": "招聘管理",
+      "aliases": [
+        "招聘管理",
+        "招聘专员",
+        "招聘经理",
+        "招聘流程",
+        "Recruitment",
+        "Recruiting"
+      ],
+      "category": "人力资源",
+      "general": false
+    },
+    {
+      "code": "training_management",
+      "name": "培训管理",
+      "aliases": [
+        "培训管理",
+        "员工培训",
+        "培训体系",
+        "培训项目",
+        "培训工作",
+        "负责培训",
+        "组织培训",
+        "Training"
+      ],
+      "category": "人力资源",
+      "general": false
+    },
+    {
+      "code": "performance_management",
+      "name": "绩效管理",
+      "aliases": [
+        "绩效管理",
+        "Performance Management"
+      ],
+      "category": "人力资源",
+      "general": false
+    },
+    {
+      "code": "compensation_benefits",
+      "name": "薪酬福利",
+      "aliases": [
+        "薪酬福利",
+        "薪酬管理",
+        "Compensation and Benefits"
+      ],
+      "category": "人力资源",
+      "general": false
+    },
+    {
+      "code": "employee_relations",
+      "name": "员工关系",
+      "aliases": [
+        "员工关系",
+        "Employee Relations"
+      ],
+      "category": "人力资源",
+      "general": false
+    },
+    {
+      "code": "labor_law",
+      "name": "劳动法",
+      "aliases": [
+        "劳动法",
+        "Labor Law"
+      ],
+      "category": "人力资源",
+      "general": false
+    },
+    {
+      "code": "organizational_development",
+      "name": "组织发展",
+      "aliases": [
+        "组织发展",
+        "组织建设"
+      ],
+      "category": "人力资源",
+      "general": false
+    },
+    {
+      "code": "hrbp",
+      "name": "HRBP",
+      "aliases": [
+        "HRBP",
+        "人力资源业务伙伴"
+      ],
+      "category": "人力资源",
+      "general": false
+    },
+    {
+      "code": "talent_assessment",
+      "name": "人才测评",
+      "aliases": [
+        "人才测评",
+        "Talent Assessment"
+      ],
+      "category": "人力资源",
+      "general": false
+    },
+    {
+      "code": "hr_planning",
+      "name": "人力资源规划",
+      "aliases": [
+        "人力资源规划",
+        "HR Planning"
+      ],
+      "category": "人力资源",
+      "general": false
+    },
+    {
+      "code": "administration",
+      "name": "行政管理",
+      "aliases": [
+        "行政管理",
+        "Administrative Management"
+      ],
+      "category": "行政与法务",
+      "general": false
+    },
+    {
+      "code": "official_writing",
+      "name": "公文写作",
+      "aliases": [
+        "公文写作",
+        "公文"
+      ],
+      "category": "行政与法务",
+      "general": false
+    },
+    {
+      "code": "meeting_organization",
+      "name": "会议组织",
+      "aliases": [
+        "会议组织",
+        "会议管理"
+      ],
+      "category": "行政与法务",
+      "general": false
+    },
+    {
+      "code": "archives_management",
+      "name": "档案管理",
+      "aliases": [
+        "档案管理",
+        "Records Management"
+      ],
+      "category": "行政与法务",
+      "general": false
+    },
+    {
+      "code": "legal_research",
+      "name": "法律检索",
+      "aliases": [
+        "法律检索",
+        "Legal Research"
+      ],
+      "category": "行政与法务",
+      "general": false
+    },
+    {
+      "code": "contract_review",
+      "name": "合同审核",
+      "aliases": [
+        "合同审核",
+        "合同审查",
+        "Contract Review"
+      ],
+      "category": "行政与法务",
+      "general": false
+    },
+    {
+      "code": "ip_management",
+      "name": "知识产权",
+      "aliases": [
+        "知识产权",
+        "IP管理"
+      ],
+      "category": "行政与法务",
+      "general": false
+    },
+    {
+      "code": "litigation",
+      "name": "诉讼管理",
+      "aliases": [
+        "诉讼管理",
+        "诉讼"
+      ],
+      "category": "行政与法务",
+      "general": false
+    },
+    {
+      "code": "procurement",
+      "name": "采购管理",
+      "aliases": [
+        "采购管理",
+        "采购"
+      ],
+      "category": "供应链与采购",
+      "general": false
+    },
+    {
+      "code": "supplier_management",
+      "name": "供应商管理",
+      "aliases": [
+        "供应商管理",
+        "Supplier Management"
+      ],
+      "category": "供应链与采购",
+      "general": false
+    },
+    {
+      "code": "inventory_management",
+      "name": "库存管理",
+      "aliases": [
+        "库存管理",
+        "Inventory Management"
+      ],
+      "category": "供应链与采购",
+      "general": false
+    },
+    {
+      "code": "logistics_management",
+      "name": "物流管理",
+      "aliases": [
+        "物流管理",
+        "Logistics"
+      ],
+      "category": "供应链与采购",
+      "general": false
+    },
+    {
+      "code": "supply_chain",
+      "name": "供应链管理",
+      "aliases": [
+        "供应链管理",
+        "供应链",
+        "Supply Chain"
+      ],
+      "category": "供应链与采购",
+      "general": false
+    },
+    {
+      "code": "warehouse_management",
+      "name": "仓储管理",
+      "aliases": [
+        "仓储管理",
+        "仓储"
+      ],
+      "category": "供应链与采购",
+      "general": false
+    },
+    {
+      "code": "production_planning",
+      "name": "生产计划",
+      "aliases": [
+        "生产计划",
+        "PMC",
+        "计划管理"
+      ],
+      "category": "供应链与采购",
+      "general": false
+    },
+    {
+      "code": "order_management",
+      "name": "订单管理",
+      "aliases": [
+        "订单管理",
+        "Order Management"
+      ],
+      "category": "供应链与采购",
+      "general": false
+    },
+    {
+      "code": "bom",
+      "name": "BOM",
+      "aliases": [
+        "BOM",
+        "物料清单"
+      ],
+      "category": "供应链与采购",
+      "general": false
+    },
+    {
+      "code": "nursing",
+      "name": "护理",
+      "aliases": [
+        "护理",
+        "Nursing"
+      ],
+      "category": "医疗与健康",
+      "general": false
+    },
+    {
+      "code": "clinical_medicine",
+      "name": "临床医学",
+      "aliases": [
+        "临床医学",
+        "临床"
+      ],
+      "category": "医疗与健康",
+      "general": false
+    },
+    {
+      "code": "pharmacy",
+      "name": "药学",
+      "aliases": [
+        "药学",
+        "Pharmacy"
+      ],
+      "category": "医疗与健康",
+      "general": false
+    },
+    {
+      "code": "pharmaceutical_analysis",
+      "name": "药物分析",
+      "aliases": [
+        "药物分析",
+        "Pharmaceutical Analysis"
+      ],
+      "category": "医疗与健康",
+      "general": false
+    },
+    {
+      "code": "medical_laboratory",
+      "name": "医学检验",
+      "aliases": [
+        "医学检验",
+        "Medical Laboratory"
+      ],
+      "category": "医疗与健康",
+      "general": false
+    },
+    {
+      "code": "medical_devices",
+      "name": "医疗器械",
+      "aliases": [
+        "医疗器械",
+        "Medical Devices"
+      ],
+      "category": "医疗与健康",
+      "general": false
+    },
+    {
+      "code": "health_management",
+      "name": "健康管理",
+      "aliases": [
+        "健康管理",
+        "Health Management"
+      ],
+      "category": "医疗与健康",
+      "general": false
+    },
+    {
+      "code": "rehabilitation",
+      "name": "康复治疗",
+      "aliases": [
+        "康复治疗",
+        "Rehabilitation"
+      ],
+      "category": "医疗与健康",
+      "general": false
+    },
+    {
+      "code": "public_health",
+      "name": "公共卫生",
+      "aliases": [
+        "公共卫生",
+        "Public Health"
+      ],
+      "category": "医疗与健康",
+      "general": false
+    },
+    {
+      "code": "curriculum_design",
+      "name": "课程设计",
+      "aliases": [
+        "课程设计",
+        "Curriculum Design"
+      ],
+      "category": "教育与培训",
+      "general": false
+    },
+    {
+      "code": "instructional_design",
+      "name": "教学设计",
+      "aliases": [
+        "教学设计",
+        "Instructional Design"
+      ],
+      "category": "教育与培训",
+      "general": false
+    },
+    {
+      "code": "teaching",
+      "name": "授课",
+      "aliases": [
+        "授课",
+        "教学",
+        "Teaching"
+      ],
+      "category": "教育与培训",
+      "general": false
+    },
+    {
+      "code": "teaching_research",
+      "name": "教研",
+      "aliases": [
+        "教研",
+        "教学研究"
+      ],
+      "category": "教育与培训",
+      "general": false
+    },
+    {
+      "code": "class_management",
+      "name": "班级管理",
+      "aliases": [
+        "班级管理",
+        "Classroom Management"
+      ],
+      "category": "教育与培训",
+      "general": false
+    },
+    {
+      "code": "teacher_certificate",
+      "name": "教师资格证",
+      "aliases": [
+        "教师资格证",
+        "教师资格"
+      ],
+      "category": "教育与培训",
+      "general": false
+    },
+    {
+      "code": "student_management",
+      "name": "学生管理",
+      "aliases": [
+        "学生管理",
+        "Student Affairs"
+      ],
+      "category": "教育与培训",
+      "general": false
+    },
+    {
+      "code": "project_management",
+      "name": "项目管理",
+      "aliases": [
+        "项目管理",
+        "Project Management"
+      ],
+      "category": "产品与项目",
+      "general": false
+    },
+    {
+      "code": "requirement_analysis",
+      "name": "需求分析",
+      "aliases": [
+        "需求分析",
+        "Requirements Analysis"
+      ],
+      "category": "产品与项目",
+      "general": false
+    },
+    {
+      "code": "product_design",
+      "name": "产品设计",
+      "aliases": [
+        "产品设计",
+        "Product Design"
+      ],
+      "category": "产品与项目",
+      "general": false
+    },
+    {
+      "code": "product_management",
+      "name": "产品管理",
+      "aliases": [
+        "产品管理",
+        "Product Management"
+      ],
+      "category": "产品与项目",
+      "general": false
+    },
+    {
+      "code": "user_research",
+      "name": "用户研究",
+      "aliases": [
+        "用户研究",
+        "User Research"
+      ],
+      "category": "产品与项目",
+      "general": false
+    },
+    {
+      "code": "agile_scrum",
+      "name": "敏捷开发",
+      "aliases": [
+        "敏捷开发",
+        "Scrum",
+        "敏捷项目管理",
+        "Agile"
+      ],
+      "category": "产品与项目",
+      "general": false
+    },
+    {
+      "code": "business_analysis",
+      "name": "商业分析",
+      "aliases": [
+        "商业分析",
+        "Business Analysis"
+      ],
+      "category": "产品与项目",
+      "general": false
+    },
+    {
+      "code": "industry_research",
+      "name": "行业研究",
+      "aliases": [
+        "行业研究",
+        "行业分析",
+        "行研"
+      ],
+      "category": "产品与项目",
+      "general": false
+    },
+    {
+      "code": "consulting",
+      "name": "企业咨询",
+      "aliases": [
+        "企业咨询",
+        "管理咨询",
+        "Consulting"
+      ],
+      "category": "产品与项目",
+      "general": false
+    },
+    {
+      "code": "sop",
+      "name": "SOP",
+      "aliases": [
+        "SOP",
+        "标准作业程序"
+      ],
+      "category": "产品与项目",
+      "general": false
+    },
+    {
+      "code": "pmp",
+      "name": "PMP",
+      "aliases": [
+        "PMP",
+        "项目管理专业人士"
+      ],
+      "category": "产品与项目",
+      "general": false
+    },
+    {
+      "code": "linux",
+      "name": "Linux",
+      "aliases": [
+        "Linux"
+      ],
+      "category": "运维与网络",
+      "general": false
+    },
+    {
+      "code": "git",
+      "name": "Git",
+      "aliases": [
+        "Git"
+      ],
+      "category": "运维与网络",
+      "general": false
+    },
+    {
+      "code": "docker",
+      "name": "Docker",
+      "aliases": [
+        "Docker"
+      ],
+      "category": "运维与网络",
+      "general": false
+    },
+    {
+      "code": "kubernetes",
+      "name": "Kubernetes",
+      "aliases": [
+        "Kubernetes",
+        "K8s"
+      ],
+      "category": "运维与网络",
+      "general": false
+    },
+    {
+      "code": "jenkins",
+      "name": "Jenkins",
+      "aliases": [
+        "Jenkins"
+      ],
+      "category": "运维与网络",
+      "general": false
+    },
+    {
+      "code": "nginx",
+      "name": "Nginx",
+      "aliases": [
+        "Nginx"
+      ],
+      "category": "运维与网络",
+      "general": false
+    },
+    {
+      "code": "cicd",
+      "name": "CI/CD",
+      "aliases": [
+        "CI/CD",
+        "持续集成",
+        "持续交付"
+      ],
+      "category": "运维与网络",
+      "general": false
+    },
+    {
+      "code": "cloud_computing",
+      "name": "云计算",
+      "aliases": [
+        "云计算",
+        "Cloud Computing"
+      ],
+      "category": "运维与网络",
+      "general": false
+    },
+    {
+      "code": "aws",
+      "name": "AWS",
+      "aliases": [
+        "AWS",
+        "Amazon Web Services"
+      ],
+      "category": "运维与网络",
+      "general": false
+    },
+    {
+      "code": "aliyun",
+      "name": "阿里云",
+      "aliases": [
+        "阿里云",
+        "Aliyun"
+      ],
+      "category": "运维与网络",
+      "general": false
+    },
+    {
+      "code": "tencent_cloud",
+      "name": "腾讯云",
+      "aliases": [
+        "腾讯云",
+        "Tencent Cloud"
+      ],
+      "category": "运维与网络",
+      "general": false
+    },
+    {
+      "code": "network_operations",
+      "name": "网络运维",
+      "aliases": [
+        "网络运维",
+        "网络管理"
+      ],
+      "category": "运维与网络",
+      "general": false
+    },
+    {
+      "code": "devops",
+      "name": "DevOps",
+      "aliases": [
+        "DevOps"
+      ],
+      "category": "运维与网络",
+      "general": false
+    },
+    {
+      "code": "monitoring",
+      "name": "监控运维",
+      "aliases": [
+        "监控运维",
+        "可观测性"
+      ],
+      "category": "运维与网络",
+      "general": false
+    },
+    {
+      "code": "tcp_ip",
+      "name": "TCP/IP",
+      "aliases": [
+        "TCP/IP",
+        "TCP/IP协议",
+        "TCP"
+      ],
+      "category": "运维与网络",
+      "general": false
+    },
+    {
+      "code": "ecommerce",
+      "name": "电子商务",
+      "aliases": [
+        "电子商务",
+        "电商"
+      ],
+      "category": "行业知识",
+      "general": false
+    },
+    {
+      "code": "cross_border_ecommerce",
+      "name": "跨境电子商务",
+      "aliases": [
+        "跨境电子商务",
+        "跨境电商"
+      ],
+      "category": "行业知识",
+      "general": false
+    },
+    {
+      "code": "international_trade",
+      "name": "国际贸易",
+      "aliases": [
+        "国际贸易",
+        "外贸",
+        "外贸业务"
+      ],
+      "category": "行业知识",
+      "general": false
+    },
+    {
+      "code": "erp",
+      "name": "ERP",
+      "aliases": [
+        "ERP",
+        "企业资源计划",
+        "ERP系统"
+      ],
+      "category": "企业系统",
+      "general": false
+    },
+    {
+      "code": "sap",
+      "name": "SAP",
+      "aliases": [
+        "SAP",
+        "SAP系统"
+      ],
+      "category": "企业系统",
+      "general": false
+    },
+    {
+      "code": "yonyou",
+      "name": "用友",
+      "aliases": [
+        "用友",
+        "用友U8",
+        "用友NC"
+      ],
+      "category": "企业系统",
+      "general": false
+    },
+    {
+      "code": "kingdee",
+      "name": "金蝶",
+      "aliases": [
+        "金蝶",
+        "金蝶K3",
+        "金蝶云"
+      ],
+      "category": "企业系统",
+      "general": false
+    },
+    {
+      "code": "english",
+      "name": "英语",
+      "aliases": [
+        "英语",
+        "English"
+      ],
+      "category": "语言能力",
+      "general": true
+    },
+    {
+      "code": "cet4",
+      "name": "大学英语四级",
+      "aliases": [
+        "大学英语四级",
+        "CET-4",
+        "CET4",
+        "英语四级"
+      ],
+      "category": "语言能力",
+      "general": true
+    },
+    {
+      "code": "cet6",
+      "name": "大学英语六级",
+      "aliases": [
+        "大学英语六级",
+        "CET-6",
+        "CET6",
+        "英语六级"
+      ],
+      "category": "语言能力",
+      "general": true
+    },
+    {
+      "code": "tem4",
+      "name": "英语专业四级",
+      "aliases": [
+        "英语专业四级",
+        "TEM4",
+        "专四"
+      ],
+      "category": "语言能力",
+      "general": true
+    },
+    {
+      "code": "tem8",
+      "name": "英语专业八级",
+      "aliases": [
+        "英语专业八级",
+        "TEM8",
+        "专八"
+      ],
+      "category": "语言能力",
+      "general": true
+    },
+    {
+      "code": "toefl",
+      "name": "托福",
+      "aliases": [
+        "托福",
+        "TOEFL"
+      ],
+      "category": "语言能力",
+      "general": true
+    },
+    {
+      "code": "ielts",
+      "name": "雅思",
+      "aliases": [
+        "雅思",
+        "IELTS"
+      ],
+      "category": "语言能力",
+      "general": true
+    },
+    {
+      "code": "japanese",
+      "name": "日语",
+      "aliases": [
+        "日语",
+        "Japanese"
+      ],
+      "category": "语言能力",
+      "general": true
+    },
+    {
+      "code": "korean",
+      "name": "韩语",
+      "aliases": [
+        "韩语",
+        "Korean"
+      ],
+      "category": "语言能力",
+      "general": true
+    },
+    {
+      "code": "french",
+      "name": "法语",
+      "aliases": [
+        "法语",
+        "French"
+      ],
+      "category": "语言能力",
+      "general": true
+    },
+    {
+      "code": "german",
+      "name": "德语",
+      "aliases": [
+        "德语",
+        "German"
+      ],
+      "category": "语言能力",
+      "general": true
+    },
+    {
+      "code": "spanish",
+      "name": "西班牙语",
+      "aliases": [
+        "西班牙语",
+        "Spanish"
+      ],
+      "category": "语言能力",
+      "general": true
+    },
+    {
+      "code": "russian",
+      "name": "俄语",
+      "aliases": [
+        "俄语",
+        "Russian"
+      ],
+      "category": "语言能力",
+      "general": true
+    },
+    {
+      "code": "mandarin",
+      "name": "普通话",
+      "aliases": [
+        "普通话",
+        "Mandarin"
+      ],
+      "category": "语言能力",
+      "general": true
+    },
+    {
+      "code": "cantonese",
+      "name": "粤语",
+      "aliases": [
+        "粤语",
+        "Cantonese"
+      ],
+      "category": "语言能力",
+      "general": true
+    },
+    {
+      "code": "communication",
+      "name": "沟通",
+      "aliases": [
+        "沟通",
+        "沟通能力",
+        "沟通表达",
+        "沟通协调",
+        "沟通交流"
+      ],
+      "category": "沟通协作",
+      "general": true
+    },
+    {
+      "code": "teamwork",
+      "name": "团队协作",
+      "aliases": [
+        "团队协作",
+        "团队合作",
+        "团队精神",
+        "协作能力"
+      ],
+      "category": "沟通协作",
+      "general": true
+    },
+    {
+      "code": "cross_department",
+      "name": "跨部门协作",
+      "aliases": [
+        "跨部门协作",
+        "跨部门沟通"
+      ],
+      "category": "沟通协作",
+      "general": true
+    },
+    {
+      "code": "customer_communication",
+      "name": "客户沟通",
+      "aliases": [
+        "客户沟通",
+        "客户交流"
+      ],
+      "category": "沟通协作",
+      "general": true
+    },
+    {
+      "code": "presentation",
+      "name": "演讲表达",
+      "aliases": [
+        "演讲表达",
+        "演讲",
+        "表达能力",
+        "公众演讲"
+      ],
+      "category": "沟通协作",
+      "general": true
+    },
+    {
+      "code": "responsibility",
+      "name": "责任心",
+      "aliases": [
+        "责任心",
+        "责任感"
+      ],
+      "category": "工作素养",
+      "general": true
+    },
+    {
+      "code": "execution",
+      "name": "执行力",
+      "aliases": [
+        "执行力",
+        "执行能力"
+      ],
+      "category": "工作素养",
+      "general": true
+    },
+    {
+      "code": "stress_tolerance",
+      "name": "抗压能力",
+      "aliases": [
+        "抗压能力",
+        "抗压性",
+        "抗压"
+      ],
+      "category": "工作素养",
+      "general": true
+    },
+    {
+      "code": "service_awareness",
+      "name": "服务意识",
+      "aliases": [
+        "服务意识",
+        "客户意识"
+      ],
+      "category": "工作素养",
+      "general": true
+    },
+    {
+      "code": "time_management",
+      "name": "时间管理",
+      "aliases": [
+        "时间管理"
+      ],
+      "category": "工作素养",
+      "general": true
+    },
+    {
+      "code": "attention_to_detail",
+      "name": "细节把控",
+      "aliases": [
+        "细节把控",
+        "注重细节"
+      ],
+      "category": "工作素养",
+      "general": true
+    },
+    {
+      "code": "professionalism",
+      "name": "职业道德",
+      "aliases": [
+        "职业道德",
+        "职业操守"
+      ],
+      "category": "工作素养",
+      "general": true
+    },
+    {
+      "code": "initiative",
+      "name": "主动性",
+      "aliases": [
+        "主动性",
+        "主动积极"
+      ],
+      "category": "工作素养",
+      "general": true
+    },
+    {
+      "code": "learning_ability",
+      "name": "学习能力",
+      "aliases": [
+        "学习能力",
+        "快速学习",
+        "持续学习"
+      ],
+      "category": "思维与学习",
+      "general": true
+    },
+    {
+      "code": "logical_thinking",
+      "name": "逻辑思维",
+      "aliases": [
+        "逻辑思维"
+      ],
+      "category": "思维与学习",
+      "general": true
+    },
+    {
+      "code": "analytical_ability",
+      "name": "分析能力",
+      "aliases": [
+        "分析能力",
+        "分析判断能力"
+      ],
+      "category": "思维与学习",
+      "general": true
+    },
+    {
+      "code": "problem_solving",
+      "name": "问题解决",
+      "aliases": [
+        "问题解决",
+        "解决问题",
+        "问题解决能力"
+      ],
+      "category": "思维与学习",
+      "general": true
+    },
+    {
+      "code": "innovation",
+      "name": "创新能力",
+      "aliases": [
+        "创新能力",
+        "创新思维"
+      ],
+      "category": "思维与学习",
+      "general": true
+    },
+    {
+      "code": "critical_thinking",
+      "name": "批判性思维",
+      "aliases": [
+        "批判性思维"
+      ],
+      "category": "思维与学习",
+      "general": true
+    },
+    {
+      "code": "structured_thinking",
+      "name": "结构化思维",
+      "aliases": [
+        "结构化思维",
+        "结构化思考"
+      ],
+      "category": "思维与学习",
+      "general": true
+    },
+    {
+      "code": "information_retrieval",
+      "name": "信息检索",
+      "aliases": [
+        "信息检索",
+        "资料检索"
+      ],
+      "category": "思维与学习",
+      "general": true
+    }
+  ]
+}

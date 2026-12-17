@@ -1,0 +1,38 @@
+.dossier-list {
+  border-radius: var(--td-radius-extraLarge);
+  background-color: var(--td-bg-color-container);
+  border: 1rpx solid var(--td-component-stroke);
+}
+
+.dossier-row {
+  padding: 24rpx 28rpx;
+  border-bottom: 1rpx solid var(--td-component-stroke);
+}
+
+.dossier-main {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 18rpx;
+  flex: 1;
+}
+
+.dossier-badge {
+  padding: 6rpx 14rpx;
+  font-size: 20rpx;
+  font-weight: 600;
+  border-radius: 10rpx;
+  background-color: var(--td-brand-color-light);
+  color: var(--td-brand-color);
+}
+
+.dossier-name {
+  font-size: 27rpx;
+  color: var(--td-text-color-primary);
+}
+
+.dossier-forward {
+  padding-left: 16rpx;
+  font-size: 25rpx;
+  color: var(--td-brand-color);
+}

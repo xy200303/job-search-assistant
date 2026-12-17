@@ -1,0 +1,14 @@
+{
+  "type": "tool.invoke",
+  "trace_id": "trc_0193a8c00001",
+  "call_id": "call_0193a8c00009",
+  "session_id": "0193a8c0-0000-7000-8000-000000000003",
+  "tool_name": "pc_batch_extract_docs",
+  "arguments": {
+    "folder": "城投招投标/房屋检测",
+    "query": "高风险渗水隐患",
+    "max_files": 120
+  },
+  "confirm_ticket_id": null,
+  "timeout_ms": 120000
+}

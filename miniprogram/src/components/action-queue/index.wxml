@@ -1,0 +1,45 @@
+<view wx:if="{{items.length > 0}}" class="aq-card">
+  <view class="mp-row-between aq-head">
+    <text class="aq-title">{{items[currentIdx].headline}}</text>
+    <view wx:if="{{items.length > 1}}" class="aq-pager tabular-nums">
+      <text class="aq-nav" bindtap="onPrev">&lt;</text>
+      <text>{{currentIdx + 1}}/{{items.length}}</text>
+      <text class="aq-nav" bindtap="onNext">&gt;</text>
+    </view>
+  </view>
+
+  <view wx:if="{{items[currentIdx].subline}}" class="aq-sub">
+    {{items[currentIdx].subline}}
+  </view>
+
+  <block wx:if="{{items[currentIdx].kind === 'confirm'}}">
+    <view class="aq-opt" data-choice="approve_once" bindtap="onSelectOption">
+      <text class="aq-idx">1</text>
+      <text class="aq-label">{{approveOnceLabel}}</text>
+    </view>
+    <view class="aq-opt" data-choice="approve_session" bindtap="onSelectOption">
+      <text class="aq-idx">2</text>
+      <text class="aq-label">{{approveSessionLabel}}</text>
+    </view>
+    <view class="aq-opt" data-choice="reject" bindtap="onSelectOption">
+      <text class="aq-idx">3</text>
+      <text class="aq-label">{{rejectLabel}}</text>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view
+      wx:for="{{items[currentIdx].options}}"
+      wx:key="key"
+      class="aq-opt"
+      data-choice="{{item.key}}"
+      bindtap="onSelectOption"
+    >
+      <text class="aq-idx">{{index + 1}}</text>
+      <text class="aq-label">{{item.label}}</text>
+    </view>
+    <view class="aq-foot">
+      <text class="aq-skip" data-choice="skip" bindtap="onSelectOption">{{skipLabel}}</text>
+    </view>
+  </block>
+</view>

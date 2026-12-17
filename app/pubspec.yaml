@@ -1,0 +1,35 @@
+name: aether_pm_hub_app
+description: Aether PM Hub mobile client (Flutter 3.50 + Riverpod + dsh-Go HomeShell architecture).
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  dio: ^5.11.1
+  fl_chart: ^1.3.1
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  flutter_secure_storage: ^11.2.0
+  go_router: ^18.1.4
+  gpt_markdown: ^1.4.1
+  hub_client:
+    path: packages/hub_client
+  image_picker: ^1.2.4
+  intl: any
+  record: ^7.2.0
+  share_plus: ^13.3.1
+  web_socket_channel: ^3.0.3
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  generate: true

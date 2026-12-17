@@ -1,0 +1,120 @@
+<view class="mp-page me-page">
+  <view class="mp-page-head">
+    <view class="mp-page-title">{{labels.title}}</view>
+    <view class="mp-page-desc">{{labels.description}}</view>
+  </view>
+
+  <view wx:if="{{loading}}" class="mp-loading">{{labels.loading}}</view>
+  <view wx:elif="{{error}}" class="mp-error">
+    <view>{{labels.loadError}}</view>
+    <view class="mp-button-row">
+      <button class="mp-btn mp-btn-small mp-btn-secondary" bindtap="reload">{{labels.retry}}</button>
+    </view>
+  </view>
+
+  <block wx:else>
+    <view class="mp-card me-form">
+      <view class="me-form-title">{{labels.formTitle}}</view>
+
+      <view class="mp-field">
+        <view class="mp-label">{{labels.education}}</view>
+        <picker
+          mode="selector"
+          range="{{educationLabels}}"
+          value="{{educationIndex}}"
+          bindchange="onEducationChange"
+        >
+          <view class="mp-input me-picker">
+            <text class="{{educationValue ? '' : 'mp-placeholder'}}">{{educationLabel}}</text>
+            <text class="me-picker-arrow">›</text>
+          </view>
+        </picker>
+      </view>
+
+      <view class="mp-field">
+        <view class="mp-label">{{labels.graduationYear}}</view>
+        <input
+          class="mp-input"
+          type="number"
+          maxlength="4"
+          value="{{graduationYear}}"
+          placeholder="{{labels.graduationYearPlaceholder}}"
+          placeholder-class="mp-placeholder"
+          bindinput="onGraduationYearInput"
+        />
+      </view>
+
+      <view class="mp-field">
+        <view class="mp-label">{{labels.school}}</view>
+        <input
+          class="mp-input"
+          maxlength="128"
+          value="{{school}}"
+          placeholder="{{labels.schoolPlaceholder}}"
+          placeholder-class="mp-placeholder"
+          bindinput="onSchoolInput"
+        />
+      </view>
+
+      <view class="mp-field">
+        <view class="mp-label">{{labels.major}}</view>
+        <input
+          class="mp-input"
+          maxlength="64"
+          value="{{major}}"
+          placeholder="{{labels.majorPlaceholder}}"
+          placeholder-class="mp-placeholder"
+          bindinput="onMajorInput"
+        />
+      </view>
+
+      <view class="mp-field">
+        <view class="mp-label">{{labels.jobTypes}}</view>
+        <view class="me-toggle-row">
+          <view
+            wx:for="{{jobTypes}}"
+            wx:key="value"
+            class="me-toggle {{item.selected ? 'is-selected' : ''}}"
+            bindtap="onToggleJobType"
+            data-index="{{index}}"
+          >{{item.label}}</view>
+        </view>
+        <view class="mp-fine">{{labels.jobTypesHint}}</view>
+      </view>
+
+      <view class="mp-field">
+        <view class="mp-label">{{labels.cities}}</view>
+        <input
+          class="mp-input"
+          maxlength="120"
+          value="{{citiesInput}}"
+          placeholder="{{labels.citiesInputPlaceholder}}"
+          placeholder-class="mp-placeholder"
+          bindinput="onCitiesInput"
+        />
+        <view class="mp-fine">{{labels.citiesHint}}</view>
+      </view>
+
+      <button
+        class="mp-btn mp-btn-block"
+        loading="{{saving}}"
+        disabled="{{saving}}"
+        bindtap="onSave"
+      >{{saving ? labels.saving : labels.save}}</button>
+    </view>
+
+    <view class="mp-card-soft me-note">
+      <view class="me-note-title">{{labels.noteTitle}}</view>
+      <view class="me-note-body">{{labels.noteBody}}</view>
+    </view>
+
+    <view class="mp-card me-account">
+      <view class="mp-fine">{{labels.accountLabel}}</view>
+      <view class="me-account-name">{{authName}}</view>
+      <view wx:if="{{tenantName}}" class="mp-fine">{{tenantName}}</view>
+      <button class="mp-btn mp-btn-secondary mp-btn-small me-logout" bindtap="onLogout">
+        {{labels.logout}}
+      </button>
+    </view>
+  </block>
+</view>

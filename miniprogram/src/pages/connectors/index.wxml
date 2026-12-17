@@ -1,0 +1,36 @@
+<view class="mp-page">
+  <t-tabs defaultValue="mcp">
+    <t-tab-panel label="{{tabMcp}}" value="mcp">
+      <view class="conn-gap">
+        <view wx:for="{{connectors}}" wx:key="id" class="mp-card">
+          <view class="mp-row-between">
+            <text class="conn-name">{{item.name}}</text>
+            <text class="mp-muted tabular-nums">{{item.latency}}</text>
+          </view>
+          <view class="mp-muted conn-meta">{{item.statusText}}</view>
+        </view>
+      </view>
+    </t-tab-panel>
+
+    <t-tab-panel label="{{tabEvents}}" value="events">
+      <view class="conn-gap">
+        <view wx:for="{{rules}}" wx:key="id" class="mp-card mp-row-between">
+          <view>
+            <view class="conn-name">{{item.source}}</view>
+            <view class="mp-muted">{{item.pattern}}</view>
+          </view>
+          <text class="mp-muted tabular-nums">{{item.window}}</text>
+        </view>
+      </view>
+    </t-tab-panel>
+
+    <t-tab-panel label="{{tabDevices}}" value="devices">
+      <view class="conn-gap">
+        <view wx:for="{{devices}}" wx:key="id" class="mp-card mp-row-between">
+          <text class="conn-name">{{item.name}}</text>
+          <t-tag theme="success" variant="light">{{item.status}}</t-tag>
+        </view>
+      </view>
+    </t-tab-panel>
+  </t-tabs>
+</view>

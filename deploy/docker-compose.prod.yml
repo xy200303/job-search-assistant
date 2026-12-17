@@ -1,0 +1,67 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?need POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-aether_pm_hub}
+      TZ: Asia/Shanghai
+    volumes:
+      - pgdata_prod:/var/lib/postgresql
+
+  redis:
+    image: redis:8-alpine
+    restart: always
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata_prod:/data
+
+  runbox:
+    image: ${RUNBOX_IMAGE:-xy200303/runbox:v0.2.5}
+    restart: always
+    environment:
+      RUNBOX_API_KEY: ${RUNBOX_API_KEY:?need RUNBOX_API_KEY}
+      TZ: Asia/Shanghai
+    volumes:
+      - runbox_workspaces_prod:/workspaces
+    security_opt:
+      - no-new-privileges:true
+
+  gotenberg:
+    image: ${GOTENBERG_IMAGE:-gotenberg/gotenberg:8}
+    restart: always
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  hub:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: always
+    depends_on:
+      - postgres
+      - redis
+      - runbox
+      - gotenberg
+    env_file:
+      - ../.env.prod
+    environment:
+      RUNBOX_API_URL: http://runbox:8099
+      GOTENBERG_URL: http://gotenberg:3000
+      UPLOAD_LOCAL_DIR: /data/storage
+    ports:
+      - "${HUB_PORT:-18080}:8080"
+    volumes:
+      - hub_storage:/data/storage
+
+volumes:
+  pgdata_prod:
+  redisdata_prod:
+  runbox_workspaces_prod:
+  hub_storage:

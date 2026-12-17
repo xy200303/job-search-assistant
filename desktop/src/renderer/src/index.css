@@ -1,0 +1,181 @@
+:root {
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+
+  --aether-surface-subtle: var(--ant-color-fill-quaternary);
+  --aether-hover-bg: var(--ant-color-fill-tertiary);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--ant-color-bg-layout);
+  color: var(--ant-color-text);
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.dsh-folder-collapse.ant-collapse {
+  background: transparent;
+}
+
+.dsh-folder-collapse > .ant-collapse-item {
+  margin-bottom: 2px;
+}
+
+.dsh-folder-collapse > .ant-collapse-item > .ant-collapse-header {
+  padding: 6px 8px !important;
+  border-radius: 8px !important;
+  align-items: center !important;
+  gap: 0 !important;
+  overflow: hidden;
+}
+
+.dsh-folder-collapse .ant-collapse-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.dsh-folder-collapse .ant-collapse-extra {
+  flex-shrink: 0;
+  margin-inline-start: 4px;
+}
+
+.dsh-ws-actions {
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+.dsh-folder-collapse > .ant-collapse-item > .ant-collapse-header:hover .dsh-ws-actions,
+.dsh-ws-actions:focus-within,
+.dsh-ws-actions:has(.ant-dropdown-open) {
+  opacity: 1;
+}
+
+.dsh-folder-collapse > .ant-collapse-item > .ant-collapse-header:hover {
+  background: var(--ant-color-fill-tertiary);
+}
+
+.dsh-folder-collapse > .ant-collapse-item > .ant-collapse-header > .ant-collapse-expand-icon {
+  margin-inline: 0 !important;
+  padding-inline-end: 7px !important;
+  width: 21px !important;
+  height: 20px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  font-size: 14px;
+  color: var(--ant-color-text-secondary);
+}
+
+.dsh-folder-collapse .ant-collapse-body,
+.dsh-folder-collapse .ant-collapse-content-box {
+  padding: 2px 0 4px 0 !important;
+}
+
+.dsh-folder-sessions.ant-menu {
+  background: transparent !important;
+  border-inline-end: none !important;
+  padding: 0 !important;
+}
+
+.dsh-folder-sessions.ant-menu .ant-menu-item {
+  width: 100% !important;
+  height: 34px !important;
+  line-height: 34px !important;
+  padding-inline: 29px 8px !important;
+  border-radius: 8px !important;
+  margin-inline: 0 !important;
+  margin-block: 0 2px !important;
+  font-size: 13px;
+}
+
+.dsh-folder-sessions.ant-menu .ant-menu-item:last-child {
+  margin-bottom: 0 !important;
+}
+
+.dsh-composer-seat {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  z-index: 9;
+  padding: 20px 16px 10px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ant-color-bg-container) 0%, transparent) 0px,
+    var(--ant-color-bg-container) 34px
+  );
+}
+
+.dsh-composer-tray {
+  max-width: 800px;
+  width: 100%;
+  margin: 0 auto;
+  border-radius: 18px;
+  background: var(--ant-color-fill-tertiary);
+  border: 0.5px solid var(--ant-color-border-secondary);
+  padding: 0 0 2px;
+}
+
+.dsh-sender.ant-sender {
+  width: 100%;
+  border-radius: 16px;
+  border: 0.5px solid var(--ant-color-border);
+  background: var(--ant-color-bg-container);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--ant-color-text) 4%, transparent);
+}
+
+.dsh-composer-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 12px 3px;
+  min-height: 34px;
+}
+
+.workspace-markdown {
+  font-size: 14px;
+  line-height: 1.72;
+}
+
+.workspace-markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+  font-size: 13px;
+}
+
+.workspace-markdown th {
+  background: var(--ant-color-fill-quaternary);
+  color: var(--ant-color-text-secondary);
+  font-weight: 600;
+  text-align: left;
+  padding: 8px 12px;
+  border-top: 1px solid var(--ant-color-border);
+  border-bottom: 1px solid var(--ant-color-border);
+}
+
+.workspace-markdown td {
+  border-bottom: 1px solid var(--ant-color-border);
+  padding: 8px 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}

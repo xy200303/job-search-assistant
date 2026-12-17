@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://etvec.cn/schemas/aether-pm-hub/desktop-bridge.schema.json",
+  "title": "DesktopBridgeFrame",
+  "type": "object",
+  "required": ["type", "trace_id"],
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": [
+        "bridge.register",
+        "bridge.ping",
+        "bridge.pong",
+        "tool.invoke",
+        "tool.progress",
+        "tool.result",
+        "tool.cancel"
+      ]
+    },
+    "trace_id": { "type": "string" },
+    "device_id": { "type": "string" },
+    "device_name": { "type": "string" },
+    "call_id": { "type": "string" },
+    "session_id": { "type": "string" },
+    "tool_name": { "type": "string" },
+    "arguments": { "type": "object" },
+    "confirm_ticket_id": { "type": ["string", "null"] },
+    "timeout_ms": { "type": "integer", "minimum": 1000 }
+  }
+}

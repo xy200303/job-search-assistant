@@ -1,0 +1,11 @@
+{
+  "usingComponents": {
+    "t-chat-list": "tdesign-miniprogram/chat-list/chat-list",
+    "t-chat-message": "tdesign-miniprogram/chat-message/chat-message",
+    "t-chat-markdown": "tdesign-miniprogram/chat-markdown/chat-markdown",
+    "t-chat-thinking": "tdesign-miniprogram/chat-thinking/chat-thinking",
+    "t-chat-sender": "tdesign-miniprogram/chat-sender/chat-sender",
+    "t-drawer": "tdesign-miniprogram/drawer/drawer",
+    "action-queue": "../../components/action-queue/index"
+  }
+}

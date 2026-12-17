@@ -1,0 +1,41 @@
+<view class="login-page">
+  <view class="login-hero">
+    <view class="login-brand">
+      <view class="login-mark" aria-hidden="true">职</view>
+      <view class="login-brand-copy">
+        <view class="login-brand-name">{{brandName}}</view>
+        <view class="login-brand-tag">{{brandTagline}}</view>
+      </view>
+    </view>
+    <view class="login-hero-title">{{title}}</view>
+    <view class="login-hero-sub">{{subtitle}}</view>
+  </view>
+
+  <view class="login-card">
+    <input
+      class="mp-input login-input"
+      type="number"
+      maxlength="11"
+      value="{{phone}}"
+      placeholder="{{phonePlaceholder}}"
+      placeholder-class="mp-placeholder"
+      aria-label="{{phonePlaceholder}}"
+      bindinput="onPhoneInput"
+      bindconfirm="onSubmit"
+    />
+    <input
+      class="mp-input login-input"
+      password
+      value="{{password}}"
+      placeholder="{{passwordPlaceholder}}"
+      placeholder-class="mp-placeholder"
+      aria-label="{{passwordPlaceholder}}"
+      bindinput="onPasswordInput"
+      bindconfirm="onSubmit"
+    />
+    <button class="mp-btn mp-btn-block login-submit" loading="{{loading}}" bindtap="onSubmit">
+      {{submitLabel}}
+    </button>
+    <view class="login-hint">{{registerHint}}</view>
+  </view>
+</view>

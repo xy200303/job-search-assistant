@@ -28,12 +28,18 @@ export function ChatSteps({ steps, running }: { steps?: ChatStep[]; running?: Ch
   const { t } = useTranslation();
   const items = running ? [...(steps ?? []), running] : steps;
   if (!items?.length) return null;
-  return <ProcessGroupCollapse locale={locale} isStreaming={!!running} steps={items.map((step, i) => {
+  const last = items[items.length - 1];
+  const summary = !running && last.exit_code != null
+    ? [t('career.dialogue.sandbox_exec'), t(last.failed ? 'career.dialogue.step_error' : 'career.dialogue.step_ok'),
+      t('career.dialogue.exitCode') + ' ' + last.exit_code].join(' · ')
+    : !running && last.failed ? t('career.dialogue.step_error') : undefined;
+  return <ProcessGroupCollapse locale={locale} isStreaming={!!running} summary={summary} steps={items.map((step, i) => {
     const remote = step.code.startsWith('mcp_');
     const status = step === running ? 'running' : step.failed ? 'error' : 'ok';
     return { key: String(i), toolName: step.code, title: label(t('career.dialogue.' + step.code, { defaultValue: step.code })),
       durationMs: step.duration_ms, status, sourceKind: remote ? 'remote_mcp' : 'cloud_calc',
-      sourceLabel: label(remote ? 'MCP' : t('career.dialogue.cloudTool')), detail: label(t('career.dialogue.step_' + status)) };
+      sourceLabel: label(remote ? 'MCP' : t('career.dialogue.cloudTool')), detail: label(step.exit_code == null ? t('career.dialogue.step_' + status)
+        : t('career.dialogue.exitCode') + ' ' + step.exit_code) };
   })} />;
 }
 

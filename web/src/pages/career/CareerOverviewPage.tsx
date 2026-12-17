@@ -28,7 +28,7 @@ const panels = {
 type Panel = keyof typeof panels;
 type Intent = 'start' | 'match';
 type Action = Panel | 'match' | 'start' | 'upload';
-type Turn = { attachments?: ChatFile[]; files?: ChatFile[]; steps?: ChatStep[]; running?: ChatStep; source?: CareerResume; user: string; reply: string; searching?: string; jobs?: CareerChat['messages'][number]['job_search']; actions?: Action[]; lines?: string[] };
+type Turn = { toolOnly?: boolean; attachments?: ChatFile[]; files?: ChatFile[]; steps?: ChatStep[]; running?: ChatStep; source?: CareerResume; user: string; reply: string; searching?: string; jobs?: CareerChat['messages'][number]['job_search']; actions?: Action[]; lines?: string[] };
 
 function SearchProcess({ jobs, searching }: Pick<Turn, 'jobs' | 'searching'>) {
   const { t, i18n } = useTranslation();
@@ -52,7 +52,7 @@ function SearchProcess({ jobs, searching }: Pick<Turn, 'jobs' | 'searching'>) {
 
 function chatTurns(chat: CareerChat): Turn[] {
   return chat.messages.flatMap((item, index) => item.role === 'user'
-    ? [{ user: item.content, attachments: item.files, files: chat.messages[index + 1]?.files, steps: chat.messages[index + 1]?.steps, reply: chat.messages[index + 1]?.content ?? '', jobs: chat.messages[index + 1]?.job_search }] : []);
+    ? [{ user: item.content, toolOnly: chat.messages[index + 1]?.tool_only, attachments: item.files, files: chat.messages[index + 1]?.files, steps: chat.messages[index + 1]?.steps, reply: chat.messages[index + 1]?.content ?? '', jobs: chat.messages[index + 1]?.job_search }] : []);
 }
 
 export default function CareerOverviewPage() {
@@ -336,7 +336,7 @@ function Conversation({ token, tenant }: { token: string; tenant: string }) {
         setChat(saved);
         setRecovery('');
         const lastReply = saved.messages[saved.messages.length - 1];
-        append({ user, reply: lastReply.content, jobs: lastReply.job_search, files: lastReply.files, steps: lastReply.steps, attachments: saved.messages.at(-2)?.files });
+        append({ user, reply: lastReply.content, toolOnly: lastReply.tool_only, jobs: lastReply.job_search, files: lastReply.files, steps: lastReply.steps, attachments: saved.messages.at(-2)?.files });
         setAttachments([]);
         navigate(`/?chat=${encodeURIComponent(saved.id)}`, { replace: true });
         refreshChats();
@@ -379,6 +379,7 @@ function Conversation({ token, tenant }: { token: string; tenant: string }) {
           <div className="dsh-msg-turn dsh-msg-turn--assistant">
           <ChatSteps steps={turn.steps} running={turn.running} />
           {(turn.jobs || turn.searching) && <SearchProcess jobs={turn.jobs} searching={turn.searching} />}
+          {turn.toolOnly && <Typography.Text type="secondary">{copy('toolOnly')}</Typography.Text>}
           {turn.reply && <AssistantMarkdown content={turn.reply} streaming={turn === live} />}
           <ChatFiles files={turn.files} />
           {turn.jobs && <section className="conversation-jobs" aria-label={copy('jobResults')}>

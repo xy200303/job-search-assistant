@@ -5,7 +5,7 @@ import { getMpAuth } from '../../stores/auth';
 import { applyCareerChrome, openResumePicker, requireMpAuth, showMpError } from '../../utils/career';
 
 function labels() {
-  const names = ['workspace_edit', 'confirmExternal', 'readonly', 'approve', 'reject', 'skipAsk', 'attach', 'uploadFile', 'uploadResume', 'filePrompt', 'removeFile', 'submitAsk', 'step_error', 'step_ok', 'step_running', 'searching', 'searchDone', 'resultCount', 'jobResults', 'snapshot', 'noJobs', 'firstFive', 'unspecified', 'jobPay', 'jobCity', 'jobEducation', 'jobIndustry',
+  const names = ['exitCode', 'toolOnly', 'workspace_edit', 'confirmExternal', 'readonly', 'approve', 'reject', 'skipAsk', 'attach', 'uploadFile', 'uploadResume', 'filePrompt', 'removeFile', 'submitAsk', 'step_error', 'step_ok', 'step_running', 'searching', 'searchDone', 'resultCount', 'jobResults', 'snapshot', 'noJobs', 'firstFive', 'unspecified', 'jobPay', 'jobCity', 'jobEducation', 'jobIndustry',
     'discardTitle', 'discardBody', 'discard', 'keepEditing', 'deleteDraft', 'synced', 'syncFailed', 'sync', 'gone', 'keepDraft', 'welcome', 'subtitle', 'input', 'send', 'busy', 'error', 'cloudNotice', 'history', 'new',
     'rename', 'delete', 'confirm', 'more', 'empty', 'scenes', 'upload', 'coach', 'match', 'assessment', 'network', 'cancel'];
   const result: Record<string, string> = {};

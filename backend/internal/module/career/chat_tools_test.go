@@ -80,3 +80,60 @@ func TestChatToolSequence(t *testing.T) {
 		t.Fatal(text)
 	}
 }
+
+type commandModel struct {
+	calls int
+	after string
+}
+
+func (m *commandModel) RunScopedTurn(_ context.Context, in agent.ScopedTurnInput) (*agent.ScopedTurnResult, error) {
+	m.calls++
+	raw := m.after
+	if m.calls == 1 {
+		raw = `{"tool":"sandbox_exec","args":{"command":"echo 4"}}`
+	}
+	if err := in.OnTextDelta(raw); err != nil {
+		return nil, err
+	}
+	return &agent.ScopedTurnResult{Text: raw}, nil
+}
+
+func TestCommandReceiptSurvivesInvalidSummary(t *testing.T) {
+	for _, summary := range []string{"", "plain text", `{"answer":"bad\z"}`, `{"answer":"truncated`, `{"tool":"exec","args":{}}`} {
+		model := &commandModel{after: summary}
+		s := Service{coach: model, tools: testChatTools{}}
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest("POST", "/", nil)
+		input := chatInput{Consent: true, Text: "run", ID: "chat", Mode: "workspace_edit", Interactive: true, stream: &chatStream{request: c}, principal: &middleware.Principal{UserID: "me", TenantID: "tenant", Permissions: map[string]struct{}{"career.sandbox.invoke": {}}}}
+		reply, err := s.chatTurn(t.Context(), "tenant", "me", nil, input)
+		if err != nil || !reply.ToolOnly || len(reply.Steps) != 1 || reply.Steps[0].ExitCode == nil || *reply.Steps[0].ExitCode != 0 || !strings.Contains(reply.Content, "\n4\n") || model.calls != 2 {
+			t.Fatal(summary, reply, err)
+		}
+		if strings.Count(w.Body.String(), "step_start") != 1 || !strings.Contains(w.Body.String(), `"exit_code":0`) {
+			t.Fatal(w.Body.String())
+		}
+	}
+}
+
+func TestCommandAnswerBoundaries(t *testing.T) {
+	wrap := func(body string) string { return "\x60\x60\x60json\n" + body + "\n\x60\x60\x60" }
+	if d, err := decodeDecision(wrap(`{"answer":"result"}`), false); err != nil || d.Answer != "result" {
+		t.Fatal(d, err)
+	}
+	if _, err := decodeDecision(wrap(`{"tool":"sandbox_exec","args":{"command":"echo 4"}}`), true); err == nil {
+		t.Fatal("executed fenced text")
+	}
+	if _, err := (chatMessage{}).afterInvalidAnswer(invalidDecision()); err == nil {
+		t.Fatal("no tool executed")
+	}
+	rc := 1
+	r := chatMessage{Steps: []chatStep{{ExitCode: &rc, Failed: true, preview: "failed\n\x60\x60\x60\n# unsafe"}}}
+	if _, err := r.afterInvalidAnswer(context.Canceled); err != context.Canceled {
+		t.Fatal("ignored cancellation")
+	}
+	got, err := r.afterInvalidAnswer(invalidDecision())
+	if err != nil || !got.Steps[0].Failed || !strings.HasPrefix(got.Content, "\x60\x60\x60\x60text") {
+		t.Fatal(got, err)
+	}
+}

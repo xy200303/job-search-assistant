@@ -38,6 +38,8 @@
     "fileLimit": "每次最多添加 5 个附件。",
     "filePrompt": "请分析所附文件。",
     "cloudTool": "云端工具",
+    "exitCode": "退出码",
+    "toolOnly": "模型未返回有效说明，已保留工具执行记录。",
     "step_running": "执行中",
     "step_ok": "已完成",
     "step_error": "未完成",

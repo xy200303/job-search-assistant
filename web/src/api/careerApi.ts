@@ -325,11 +325,11 @@ export interface ChatJobSearch {
 
 export type ChatMode = 'workspace_edit' | 'confirm' | 'readonly';
 export type ChatFile = { file_id?: string; path?: string; name: string; ext: string; size_label: string; signed_url: string };
-export type ChatStep = { code: string; failed: boolean; duration_ms: number };
+export type ChatStep = { exit_code?: number; code: string; failed: boolean; duration_ms: number };
 export type ChatAction = { type: 'confirm'; confirm: RealtimeConfirmPrompt } | { type: 'ask'; ask: RealtimeAskPrompt };
 
 export interface CareerChat extends ChatSummary {
-  messages: { role: 'user' | 'assistant'; content: string; job_search?: ChatJobSearch; steps?: ChatStep[]; files?: ChatFile[] }[];
+  messages: { role: 'user' | 'assistant'; content: string; job_search?: ChatJobSearch; tool_only?: boolean; steps?: ChatStep[]; files?: ChatFile[] }[];
 }
 
 type ChatUpdate = ChatAction | { type: 'step_start' | 'step_result'; step: ChatStep } | { type: 'delta'; text: string }

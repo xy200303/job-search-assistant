@@ -14,8 +14,6 @@
 .conversation {
   min-width: 0;
   color: var(--ant-color-text);
-  font-size: 16px;
-  line-height: 1.75;
   overflow-wrap: anywhere;
 }
 .conversation.is-empty { justify-content: safe center; overflow-y: auto; }
@@ -35,22 +33,17 @@
 .conversation-log .dsh-process-trigger { color: var(--ant-color-text-secondary); min-height: 36px; max-width: 100%; text-align: start; }
 .conversation-log .dsh-process-trigger:hover { color: var(--ant-color-primary-text); }
 
-.conversation-log .workspace-markdown { font-size: 16px; line-height: 1.8; overflow-x: auto; }
-.conversation-log .workspace-markdown :is(h1, h2, h3) { margin: 1em 0 .5em; font-size: 1.15em; line-height: 1.5; }
-.conversation-log .workspace-markdown :is(ol, ul) { padding-inline-start: 1.6em; }
-.conversation-log .workspace-markdown :is(p, ul, ol) { margin-block: .55em; }
+.conversation-log .workspace-markdown { overflow-x: auto; }
 .conversation-log .workspace-markdown pre { overflow-x: auto; padding: 14px; border-radius: var(--ant-border-radius-lg); background: var(--ant-color-fill-quaternary); }
 .conversation-log .workspace-markdown pre code { padding: 0; background: none; }
-.conversation-log .workspace-markdown table { font-size: 14px; }
 .conversation-log .workspace-markdown :is(th, td) { min-width: 7em; vertical-align: top; }
 .conversation-log .workspace-markdown + .conversation-jobs { margin-top: 14px; }
 .conversation-result { padding: 7px 0; border-bottom: 1px solid var(--ant-color-border); }
-.conversation [role='alert'] { color: var(--ant-color-error-text); margin: 0 0 8px; }
+.conversation [role='alert'] { color: var(--ant-color-error-text); margin: 0 auto 8px; }
 .conversation-actions, .conversation-mode { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .conversation-actions { margin-top: 12px; }
 .conversation-mode { justify-content: space-between; margin-bottom: 8px; font-size: 14px; color: var(--ant-color-text-secondary); }
 .conversation-mode span { min-width: 0; }
-.conversation .dsh-sender textarea { font-size: 16px; }
 .conversation .dsh-sender textarea::placeholder { color: var(--ant-color-text-secondary); }
 .career-scene-section { margin-top: 20px; }
 .career-scene-heading { display: flex; align-items: center; justify-content: space-between; }
@@ -64,7 +57,7 @@
   .conversation-toolbar .ant-btn-text { padding-inline: 5px; }
   .conversation .ant-btn { min-height: 44px; min-width: 44px; }
   .conversation-toolbar .ant-btn-circle { flex: 0 0 44px; }
-  .conversation .dsh-sender textarea { max-height: 24dvh !important; }
+  .conversation .dsh-sender textarea { font-size: 16px; max-height: 24dvh !important; }
   .career-scene-section { margin-top: 12px; }
   .career-scene-section .dsh-hero-grid { gap: 8px; }
   .career-scene-section .dsh-hero-card { padding: 12px; }

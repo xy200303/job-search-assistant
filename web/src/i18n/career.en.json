@@ -38,6 +38,8 @@
     "fileLimit": "Attach up to 5 files.",
     "filePrompt": "Please analyze the attached files.",
     "cloudTool": "Cloud tool",
+    "exitCode": "Exit code",
+    "toolOnly": "The model returned no valid summary. The tool results have been saved.",
     "step_running": "Running",
     "step_ok": "Completed",
     "step_error": "Failed",

@@ -3,6 +3,7 @@ package career
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -19,6 +20,7 @@ import (
 )
 
 type chatMessage struct {
+	ToolOnly  bool           `json:"tool_only,omitempty"`
 	Files     []chatFile     `json:"files,omitempty"`
 	Steps     []chatStep     `json:"steps,omitempty"`
 	Role      string         `json:"role"`
@@ -215,6 +217,14 @@ func invalidDecision() error {
 }
 
 func decodeDecision(raw string, allowTool bool) (chatDecision, error) {
+	// Accept a single fenced answer, never extract an executable action from prose.
+	raw = strings.TrimSpace(raw)
+	if head, body, ok := strings.Cut(raw, "\n"); ok && (strings.TrimSpace(head) == "```" || strings.EqualFold(strings.TrimSpace(head), "```json")) {
+		if content, closed := strings.CutSuffix(body, "```"); closed {
+			raw = strings.TrimSpace(content)
+			allowTool = false
+		}
+	}
 	var decision chatDecision
 	decoder := json.NewDecoder(strings.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -241,6 +251,25 @@ func decodeDecision(raw string, allowTool bool) (chatDecision, error) {
 	return decision, invalidDecision()
 }
 
+// A tool may already have changed the workspace. Persist its receipt even if the
+// following model turn breaks the JSON contract. Never replay the tool to fix text.
+func (reply chatMessage) afterInvalidAnswer(err error) (chatMessage, error) {
+	var failure *errs.Error
+	if len(reply.Steps) == 0 || !errors.As(err, &failure) || failure.ErrKey != "err.career.coach_invalid_response" {
+		return chatMessage{}, err
+	}
+	reply.ToolOnly = true
+	last := reply.Steps[len(reply.Steps)-1]
+	if last.ExitCode != nil && last.preview != "" {
+		fence := "```"
+		for strings.Contains(last.preview, fence) {
+			fence += "`"
+		}
+		reply.Content = fence + "text\n" + last.preview + "\n" + fence
+	}
+	return reply, nil
+}
+
 func (service *Service) chatTurn(ctx context.Context, tenant, user string, history []chatMessage, input chatInput) (chatMessage, error) {
 	if !input.Consent {
 		return chatMessage{}, badRequest("err.career.chat_consent", "请先授权云端对话")
@@ -257,6 +286,10 @@ func (service *Service) chatTurn(ctx context.Context, tenant, user string, histo
 	var previousSearch *chatJobSearch
 	for _, message := range history[max(0, len(history)-8):] {
 		content, _ := truncateRunes(redactResumeContacts(message.Content), 1200)
+		if message.ToolOnly {
+			status, _ := json.Marshal(message.Steps)
+			content = "实际工具记录：" + string(status) + "\n" + content
+		}
 		if interactive && len(message.Files) > 0 {
 			files, _ := json.Marshal(message.Files)
 			content += "\n附件：" + string(files)
@@ -280,7 +313,6 @@ func (service *Service) chatTurn(ctx context.Context, tenant, user string, histo
 		question = redactResumeContacts(string(payload))
 	}
 	turn.Messages = append(turn.Messages, agentcontract.ScopedMessage{Role: "user", Content: question})
-	var search *chatJobSearch
 	reply := chatMessage{Role: "assistant"}
 	limit := 1
 	if interactive {
@@ -296,18 +328,17 @@ func (service *Service) chatTurn(ctx context.Context, tenant, user string, histo
 		}
 		result, err := service.coach.RunScopedTurn(ctx, turn)
 		if err != nil {
-			return chatMessage{}, err
+			return reply.afterInvalidAnswer(err)
 		}
 		if result == nil {
-			return chatMessage{}, invalidDecision()
+			return reply.afterInvalidAnswer(invalidDecision())
 		}
 		decision, err := decodeDecision(result.Text, round < limit)
 		if err != nil {
-			return chatMessage{}, err
+			return reply.afterInvalidAnswer(err)
 		}
 		if decision.Tool == "" {
 			reply.Content = decision.Answer
-			reply.JobSearch = search
 			return reply, nil
 		}
 		if decision.Tool != "search_jobs" {
@@ -316,7 +347,7 @@ func (service *Service) chatTurn(ctx context.Context, tenant, user string, histo
 			}
 			data, err := service.runChatTool(ctx, input, turn.TraceID, tenant, decision, &reply)
 			if err != nil {
-				return chatMessage{}, err
+				return reply.afterInvalidAnswer(err)
 			}
 			if reply.Steps[len(reply.Steps)-1].Failed {
 				limit = round + 1
@@ -324,8 +355,8 @@ func (service *Service) chatTurn(ctx context.Context, tenant, user string, histo
 			turn.Messages = append(turn.Messages, agentcontract.ScopedMessage{Role: "assistant", Content: result.Text}, agentcontract.ScopedMessage{Role: "user", Content: decision.Tool + " 数据：" + data})
 			continue
 		}
-		if search != nil {
-			return chatMessage{}, invalidDecision()
+		if reply.JobSearch != nil {
+			return reply.afterInvalidAnswer(invalidDecision())
 		}
 		if err := input.stream.send(gin.H{"type": "tool_start", "tool": "search_jobs", "query": decision.Query}); err != nil {
 			return chatMessage{}, err
@@ -335,7 +366,8 @@ func (service *Service) chatTurn(ctx context.Context, tenant, user string, histo
 		if current == nil {
 			return chatMessage{}, catalogUnavailable()
 		}
-		search = searchChatJobs(current.Version(), current.AllJobs(), decision.Query)
+		search := searchChatJobs(current.Version(), current.AllJobs(), decision.Query)
+		reply.JobSearch = search
 		duration := time.Since(started).Milliseconds()
 		search.DurationMS = &duration
 		if err := input.stream.send(gin.H{"type": "tool_result", "tool": "search_jobs", "search": search}); err != nil {

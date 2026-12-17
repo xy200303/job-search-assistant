@@ -23,12 +23,13 @@
       <scroll-view class="stream" type="list" scroll-y scroll-into-view="{{scrollTo}}">
         <view wx:for="{{chat.messages}}" wx:key="index" id="msg-{{index}}" class="message {{item.role}}">
           <button wx:for="{{item.files}}" wx:for-item="file" wx:key="name" class="row" bindtap="preview" data-url="{{file.signed_url}}" data-name="{{file.name}}">{{file.name}} · {{file.size_label}}</button>
-          <view wx:for="{{item.steps}}" wx:for-item="step" wx:key="index" class="hint">{{step.code}} · {{step.failed ? labels.step_error : labels.step_ok}}</view>
+          <view wx:for="{{item.steps}}" wx:for-item="step" wx:key="index" class="hint">{{step.code}} · {{step.failed ? labels.step_error : labels.step_ok}}<text wx:if="{{step.exit_code != null}}"> · {{labels.exitCode}} {{step.exit_code}}</text></view>
+          <view wx:if="{{item.tool_only}}" class="hint">{{labels.toolOnly}}</view>
           <view wx:if="{{item.role === 'user'}}">{{item.content}}</view>
           <block wx:else>
             <button wx:if="{{item.job_search}}" class="process" bindtap="toggleProcess" data-index="{{index}}">{{expanded === index ? '▾' : '▸'}} {{labels.searchDone}} · {{item.job_search.query}} · {{labels.resultCount}} {{item.job_search.results.length}}</button>
             <view wx:if="{{item.job_search && expanded === index}}" class="hint">search_jobs · {{labels.snapshot}} {{item.job_search.version}}</view>
-            <t-chat-markdown content="{{item.content}}" />
+            <t-chat-markdown wx:if="{{item.content}}" content="{{item.content}}" />
           </block>
           <view class="job-results" wx:if="{{item.role === 'assistant' && item.job_search}}">
             <view class="job-name">{{labels.jobResults}} · {{item.job_search.query}}</view>

@@ -74,31 +74,33 @@ func (w WeChatAppConfig) Configured() bool {
 }
 
 type Config struct {
-	AppEnv            string
-	DeploymentMode    DeploymentMode
-	DefaultTenantCode string
-	HTTPAddr          string
-	CareerSnapshotDir string
-	SPADistPath       string
-	DatabaseDSN       string
-	RedisAddr         string
-	RedisPassword     string
-	RedisDB           int
-	JWTSecret         string
-	CryptoMasterKey   []byte
-	AdminPhone        string
-	AdminPassword     string
-	AdminName         string
-	GotenbergURL      string
-	ClientMinDesktop  string
-	ClientMinApp      string
-	Upload            UploadConfig
-	COS               COSConfig
-	SMS               SMSConfig
-	WeChatWeb         WeChatWebConfig
-	WeChatApp         WeChatAppConfig
-	Runbox            RunboxConfig
-	UpstreamLLM       UpstreamLLMConfig
+	AppEnv              string
+	DeploymentMode      DeploymentMode
+	DefaultTenantCode   string
+	HTTPAddr            string
+	CareerSnapshotDir   string
+	CareerGraphURL      string
+	CareerGraphPassword string
+	SPADistPath         string
+	DatabaseDSN         string
+	RedisAddr           string
+	RedisPassword       string
+	RedisDB             int
+	JWTSecret           string
+	CryptoMasterKey     []byte
+	AdminPhone          string
+	AdminPassword       string
+	AdminName           string
+	GotenbergURL        string
+	ClientMinDesktop    string
+	ClientMinApp        string
+	Upload              UploadConfig
+	COS                 COSConfig
+	SMS                 SMSConfig
+	WeChatWeb           WeChatWebConfig
+	WeChatApp           WeChatAppConfig
+	Runbox              RunboxConfig
+	UpstreamLLM         UpstreamLLMConfig
 }
 
 func LoadFromEnv() (*Config, error) {
@@ -127,24 +129,26 @@ func LoadFromEnv() (*Config, error) {
 	}
 
 	return &Config{
-		AppEnv:            appEnv,
-		DeploymentMode:    mode,
-		DefaultTenantCode: getEnv("DEFAULT_TENANT_CODE", "default"),
-		HTTPAddr:          getEnv("HTTP_ADDR", ":8080"),
-		CareerSnapshotDir: getEnv("CAREER_SNAPSHOT_DIR", "../data/processed/jobs-2026.12-v2"),
-		SPADistPath:       os.Getenv("SPA_DIST_PATH"),
-		DatabaseDSN:       getEnv("DATABASE_DSN", os.Getenv("POSTGRES_DSN")),
-		RedisAddr:         getEnv("REDIS_ADDR", "127.0.0.1:6379"),
-		RedisPassword:     os.Getenv("REDIS_PASSWORD"),
-		RedisDB:           getEnvIntZero("REDIS_DB", 0),
-		JWTSecret:         jwtSecret,
-		CryptoMasterKey:   masterKey,
-		AdminPhone:        getEnv("ADMIN_PHONE", "13800000000"),
-		AdminPassword:     getEnv("ADMIN_PASSWORD", "Aether@2026"),
-		AdminName:         getEnv("ADMIN_NAME", "系统管理员"),
-		GotenbergURL:      getEnv("GOTENBERG_URL", "http://127.0.0.1:3000"),
-		ClientMinDesktop:  getEnv("CLIENT_MIN_VERSION_DESKTOP", "0.1.0"),
-		ClientMinApp:      getEnv("CLIENT_MIN_VERSION_APP", "0.1.0"),
+		AppEnv:              appEnv,
+		DeploymentMode:      mode,
+		DefaultTenantCode:   getEnv("DEFAULT_TENANT_CODE", "default"),
+		HTTPAddr:            getEnv("HTTP_ADDR", ":8080"),
+		CareerSnapshotDir:   getEnv("CAREER_SNAPSHOT_DIR", "../data/processed/jobs-2026.12-v2"),
+		CareerGraphURL:      os.Getenv("CAREER_GRAPH_URL"),
+		CareerGraphPassword: os.Getenv("CAREER_GRAPH_PASSWORD"),
+		SPADistPath:         os.Getenv("SPA_DIST_PATH"),
+		DatabaseDSN:         getEnv("DATABASE_DSN", os.Getenv("POSTGRES_DSN")),
+		RedisAddr:           getEnv("REDIS_ADDR", "127.0.0.1:6379"),
+		RedisPassword:       os.Getenv("REDIS_PASSWORD"),
+		RedisDB:             getEnvIntZero("REDIS_DB", 0),
+		JWTSecret:           jwtSecret,
+		CryptoMasterKey:     masterKey,
+		AdminPhone:          getEnv("ADMIN_PHONE", "13800000000"),
+		AdminPassword:       getEnv("ADMIN_PASSWORD", "Aether@2026"),
+		AdminName:           getEnv("ADMIN_NAME", "系统管理员"),
+		GotenbergURL:        getEnv("GOTENBERG_URL", "http://127.0.0.1:3000"),
+		ClientMinDesktop:    getEnv("CLIENT_MIN_VERSION_DESKTOP", "0.1.0"),
+		ClientMinApp:        getEnv("CLIENT_MIN_VERSION_APP", "0.1.0"),
 		Upload: UploadConfig{
 			Mode:         strings.ToLower(getEnv("UPLOAD_MODE", getEnv("STORAGE_DRIVER", "local"))),
 			LocalDir:     getEnv("UPLOAD_LOCAL_DIR", getEnv("STORAGE_LOCAL_DIR", "./tmp/storage")),

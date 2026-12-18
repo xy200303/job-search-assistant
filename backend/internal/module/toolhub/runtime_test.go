@@ -106,5 +106,5 @@ type testCatalog struct{}
 func (testCatalog) Search(query, city, id string, offset int) (any, error) {
 	return map[string]any{"query": query}, nil
 }
-func (testCatalog) Match([]string) (any, error) { panic("unexpected match") }
-func (testCatalog) Related(string) (any, error) { panic("unexpected related") }
+func (testCatalog) Match([]string) (any, error)                  { panic("unexpected match") }
+func (testCatalog) Related(context.Context, string) (any, error) { panic("unexpected related") }

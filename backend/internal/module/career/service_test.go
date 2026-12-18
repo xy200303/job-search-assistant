@@ -1,6 +1,7 @@
 package career
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"strings"
@@ -32,7 +33,7 @@ func TestPublishedSnapshot(t *testing.T) {
 	if !strings.Contains(string(data), "weighted_skill_coverage") {
 		t.Fatal("missing occupation matches")
 	}
-	if _, err := c.Related(rows[0].Occupation); err != nil {
+	if _, err := c.Related(context.Background(), rows[0].Occupation); err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("version=%s jobs=%d occupations=%d", c.version, len(c.jobs), len(c.occupations))
@@ -40,7 +41,7 @@ func TestPublishedSnapshot(t *testing.T) {
 
 func TestCareerBoundaries(t *testing.T) {
 	c := &Catalog{occupations: map[string]occupation{"a": {ID: "a", Rates: map[string]float64{"x": 3, "y": 1}}}, codes: map[string]string{"x": "x", "z": "z"}, names: map[string]string{"x": "X", "y": "Y", "z": "Z"}}
-	if _, err := c.Related("invalid"); err == nil {
+	if _, err := c.Related(context.Background(), "invalid"); err == nil {
 		t.Fatal("accepted unknown ID")
 	}
 	if _, err := c.Match([]string{"unknown"}); err == nil {

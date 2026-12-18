@@ -1,9 +1,14 @@
 package career
 
 import (
+	"context"
+	"log"
+	"time"
+
 	"encoding/json"
 	"errors"
 	"fmt"
+	"gitee.com/etvec/aether-pm-hub/backend/internal/module/career/network"
 	"io"
 	"os"
 	"path/filepath"
@@ -27,12 +32,11 @@ type occupation struct {
 	Name  string             `json:"name"`
 	Rates map[string]float64 `json:"skill_rates"`
 }
-type edge struct {
-	Source, Target string
-	Weight         float64
-}
+type edge = network.Edge
 
 type Catalog struct {
+	graph       network.Reader
+	publication network.Publication
 	version     string
 	jobs        []job
 	occupations map[string]occupation
@@ -194,7 +198,17 @@ func (c *Catalog) Match(skills []string) (any, error) {
 	return map[string]any{"version": c.version, "method": "weighted_skill_coverage_v1", "occupations": results[:min(5, len(results))]}, nil
 }
 
-func (c *Catalog) Related(id string) (any, error) {
+func (catalog *Catalog) UseGraph(reader network.Reader, dir string) error {
+	publication, err := network.Identify(dir, catalog.version)
+	if err != nil {
+		return err
+	}
+	catalog.publication = publication
+	catalog.graph = reader
+	return nil
+}
+
+func (c *Catalog) Related(ctx context.Context, id string) (any, error) {
 	source, ok := c.occupations[id]
 	if !ok {
 		return nil, errors.New("当前发布版本没有该职业")
@@ -205,7 +219,21 @@ func (c *Catalog) Related(id string) (any, error) {
 		Weight float64 `json:"weight"`
 	}
 	rows := []neighbor{}
-	for _, e := range c.edges {
+	edges := c.edges
+	if c.graph != nil {
+		queryCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		defer cancel()
+		result, err := c.graph.Incident(queryCtx, c.publication, id)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if err == nil {
+			edges = result
+		} else {
+			log.Printf("career graph unavailable, using snapshot %s: %v", c.version, err)
+		}
+	}
+	for _, e := range edges {
 		other := e.Target
 		if other == id {
 			other = e.Source

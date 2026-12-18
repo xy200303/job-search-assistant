@@ -17,6 +17,7 @@ import (
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/billing"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/career"
 	careercontract "gitee.com/etvec/aether-pm-hub/backend/internal/module/career/contract"
+	"gitee.com/etvec/aether-pm-hub/backend/internal/module/career/network/neo4j"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/dossier"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/eventhub"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/file"
@@ -105,6 +106,15 @@ func WireWithDeps(cfg *config.Config, dbStore *database.Store, sessions *redisst
 		if catalog, err := career.Load(dir); err != nil {
 			log.Printf("career snapshot unavailable: %v", err)
 		} else {
+			if cfg.CareerGraphURL != "" {
+				reader, graphErr := neo4j.New(cfg.CareerGraphURL, cfg.CareerGraphPassword)
+				if graphErr == nil {
+					graphErr = catalog.UseGraph(reader, dir)
+				}
+				if graphErr != nil {
+					log.Printf("career graph disabled: %v", graphErr)
+				}
+			}
 			jobs = catalog
 		}
 	}

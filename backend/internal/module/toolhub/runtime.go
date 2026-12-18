@@ -654,7 +654,7 @@ func (r *Runtime) dispatch(ctx context.Context, inv Invocation, spec toolcontrac
 			}
 			return r.career.Match(skills)
 		default:
-			return r.career.Related(id)
+			return r.career.Related(ctx,id)
 		}
 	case toolcontract.ToolConnectorList:
 		if r.store == nil || r.store.DB == nil {

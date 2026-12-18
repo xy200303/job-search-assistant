@@ -20,6 +20,24 @@
 - `analytics/` 用于离线生成数据。运行时从 `CAREER_SNAPSHOT_DIR` 读取已发布的岗位、词典、职业和网络文件。生产环境通过 `SNAPSHOT_VERSION` 选择目录，切换后重建应用容器。
 - 新版只使用原生 Agent 会话。历史数据库脚本保留原编号，旧求职表不再读写。迁移 00014 创建个人简历版本表，双端通过 `/api/v1/resumes` 读写。
 
+## 职业网络存储
+
+Neo4j 只保存发布快照的公共图数据。Go 的 `career/network.Reader` 提供指定版本、指定职业的原始邻边，排序和技能覆盖率留在 Go，聚类和权重计算留在离线流程。后续算法可直接使用 `network.Open` 的节点、完整边及流式岗位数据，不依赖 Cypher 或 GDS。岗位检索继续读取本地快照。
+
+每个版本按 `version` 隔离。Job 通过 BELONGS_TO 连接 Occupation，通过 USES 连接 Skill。Occupation 通过 REQUIRES 记录技能频率，SIMILAR 保留相似度和各个因子，按无向边查询。图中不写学生资料。
+
+在已有部署的环境文件中单独设置随机的 `CAREER_GRAPH_PASSWORD` 和 `CAREER_GRAPH_URL=http://neo4j:7474`，启用 `COMPOSE_PROFILES=graph`。仅使用内部网络。先备份环境文件、数据和数据库，确保 `SNAPSHOT_VERSION` 指向已发布目录，再执行以下操作。
+
+```sh
+docker compose --env-file .env.prod up -d --wait neo4j
+docker compose --env-file .env.prod build hub
+docker compose --env-file .env.prod run --rm --no-deps --entrypoint /app/graph hub import
+docker compose --env-file .env.prod run --rm --no-deps --entrypoint /app/graph hub verify
+docker compose --env-file .env.prod up -d --no-deps --wait hub
+```
+
+导入按每批 1000 条写入，可对同一快照重试。五个输入文件的摘要必须一致，变更时发布新版本。核对节点、各类边数量以及每个职业的邻接结果后再切换应用。切换回旧版本时改回原快照并重建 hub。连接失败、查询超时、版本未就绪时回退至同版快照。清空 `CAREER_GRAPH_URL` 并重建 hub 可停用图查询。Neo4j 卷丢失可用保留的发布快照重新导入。
+
 ## Docker 部署
 
 在仓库根目录运行。已有环境保留原 `.env.prod`，不要覆盖、重新生成密钥或修改项目名。首次部署从 `.env.example` 复制，文件权限设为 `600`。生产设置 `COMPOSE_PROJECT_NAME=job-search-assistant`、`HUB_IMAGE=job-search-assistant:prod`、`APP_ENV=production`、`APP_BASE_URL=https://job.etvec.cn`。为 `POSTGRES_PASSWORD`、`REDIS_PASSWORD`、`RUNBOX_API_KEY`、`JWT_SECRET`、`FILE_LINK_SECRET`、`CRYPTO_MASTER_KEY` 和 `ADMIN_PASSWORD` 分别生成独立的 32 字节随机十六进制串，并设置管理员手机号。

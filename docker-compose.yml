@@ -7,6 +7,24 @@ x-common: &common
     options: {max-size: 10m, max-file: '3'}
 
 services:
+  neo4j:
+    <<: *common
+    profiles: [graph]
+    image: neo4j:5.26-community
+    environment:
+      NEO4J_AUTH: neo4j/${CAREER_GRAPH_PASSWORD:-}
+      NEO4J_server_memory_heap_initial__size: 512m
+      NEO4J_server_memory_heap_max__size: 1024m
+      NEO4J_server_memory_pagecache_size: 512m
+    networks: [career_graph]
+    volumes: [graphdata:/data]
+    mem_limit: 2560m
+    healthcheck:
+      test: [CMD-SHELL, 'wget -q -O /dev/null http://127.0.0.1:7474/']
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
   postgres:
     <<: *common
     image: postgres:18-alpine
@@ -95,6 +113,8 @@ services:
       RUNBOX_API_KEY: ${RUNBOX_API_KEY:?required}
       GOTENBERG_URL: http://gotenberg:3000
       CAREER_SNAPSHOT_DIR: /data/processed/${SNAPSHOT_VERSION:-jobs-2026.12-v2}
+      CAREER_GRAPH_URL: ${CAREER_GRAPH_URL:-}
+      CAREER_GRAPH_PASSWORD: ${CAREER_GRAPH_PASSWORD:-}
       UPLOAD_MODE: ${UPLOAD_MODE:-local}
       UPLOAD_LOCAL_DIR: /data/storage
       UPLOAD_MAX_FILE_SIZE: ${UPLOAD_MAX_FILE_SIZE:-52428800}
@@ -118,7 +138,7 @@ services:
       WECHAT_APP_APP_ID: ${WECHAT_APP_APP_ID:-}
       WECHAT_APP_APP_SECRET: ${WECHAT_APP_APP_SECRET:-}
       TZ: Asia/Shanghai
-    networks: [default, database, sandbox, documents]
+    networks: [default, database, sandbox, documents, career_graph]
     ports: ['127.0.0.1:${HUB_PORT:-18086}:8080']
     volumes: ['./data:/data']
     security_opt: [no-new-privileges:true]
@@ -131,10 +151,12 @@ services:
       retries: 5
 
 networks:
+  career_graph: {internal: true}
   database: {internal: true}
   sandbox: {internal: true}
   documents: {internal: true}
 volumes:
+  graphdata:
   pgdata:
   redisdata:
   workspace:

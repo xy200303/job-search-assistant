@@ -58,80 +58,12 @@
   overflow: hidden;
 }
 .atlas-sky {bottom: 44px; height: auto}
+.atlas-focus {animation: atlas-focus-in 420ms cubic-bezier(.18,.72,.32,1)}
+@keyframes atlas-focus-in {from {transform: scale(.78); opacity: .35}}
+@media (prefers-reduced-motion: reduce) {
+  .atlas-focus {animation: none}
+}
 .atlas-labels {pointer-events: none}
-.atlas-viewport {
-  position: absolute;
-  inset: 0 0 48px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  container-type: size;
-  overflow: hidden;
-  touch-action: none;
-  cursor: grab;
-  user-select: none;
-}
-.atlas-viewport:active {cursor: grabbing}
-.atlas-board {
-  position: relative;
-  display: grid;
-  flex: none;
-  width: max(430px, 96%);
-  min-height: 90%;
-  grid-template-columns: 34% 32% 34%;
-  grid-auto-rows: minmax(32px, auto);
-  align-content: space-evenly;
-  align-items: center;
-}
-.atlas-board svg {position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none}
-.atlas-board path {fill: none; stroke-width: 1.5; opacity: .52}
-.atlas-board path.active {opacity: 1; stroke-width: 3}
-.atlas-board .atlas-branch {min-width: 0}
-.atlas-branch span {min-width: 0}
-.atlas-flow path {animation: atlas-branch-in .55s ease-out}
-@keyframes atlas-branch-in {from {stroke-dasharray: 0 1000} to {stroke-dasharray: 1000 1000}}
-.atlas .atlas-center {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: 24%;
-  margin: 0;
-  display: block;
-  padding: 10px;
-  border: 1px solid var(--atlas-hue0);
-  background: var(--atlas-panel);
-  box-shadow: 0 0 28px var(--atlas-wash);
-  border-radius: 14px;
-  overflow-wrap: anywhere;
-  text-align: center;
-  font-size: clamp(13px, 2.1cqw, 17px);
-  line-height: 1.45;
-}
-.atlas-branch {
-  display: flex;
-  justify-content: end;
-  align-items: center;
-  gap: 9px;
-  padding: 6px 2px;
-  border: none;
-  color: var(--atlas-ink);
-  background: transparent;
-  cursor: pointer;
-  text-align: right;
-  overflow-wrap: anywhere;
-  font-weight: 500;
-  font-family: inherit;
-  font-size: clamp(13px, 1.85cqw, 15px);
-  line-height: 1.4;
-}
-.atlas-branch:nth-of-type(even) {flex-direction: row-reverse; text-align: left}
-.atlas-branch i {flex: none; width: 10px; height: 10px; border-radius: 50%}
-.atlas-branch:hover, .atlas-branch:focus-visible {color: var(--atlas-hue0)}
-.atlas-branch:hover i, .atlas-branch:focus-visible i {box-shadow: 0 0 0 5px var(--atlas-wash)}
-@container (max-width: 510px) {
-  .atlas-hint {display: none}
-}
 .atlas-fallback {background: var(--atlas-sky); padding: 12px 24px; overflow: auto}
 .atlas footer {
   display: flex;
@@ -159,7 +91,7 @@
 }
 .atlas-row:hover, .atlas-row:focus-visible {background: var(--atlas-wash)}
 .atlas-row small {display: block; margin-bottom: 0; font-size: 12px; white-space: pre-line}
-.atlas-row b {color: var(--atlas-hue0); font-weight: 500}
+.atlas-row b {color: var(--atlas-hue0); font-weight: 500; white-space: nowrap}
 .atlas-tags {display: flex; flex-wrap: wrap; gap: 6px}
 .atlas-tags span {color: var(--atlas-hue0); background: var(--atlas-wash); border-radius: 6px; padding: 4px 8px; font-size: 13px}
 @container (max-width: 760px) {
@@ -174,7 +106,7 @@
   .atlas-hint {display: none}
 }
 @container (max-width: 600px) {
-  .atlas-body:has(.atlas-board) aside {height: 30%}
+  .atlas-body:has(.atlas-local) aside {height: 30%}
   .atlas footer {padding: 10px 12px; flex-wrap: wrap}
   .atlas header {padding-inline: 6px}
   .atlas-bar {gap: 6px}

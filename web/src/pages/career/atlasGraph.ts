@@ -1,4 +1,6 @@
 import { Graph } from '@cosmos.gl/graph';
+import type { Edge } from './oneHop';
+export type { Edge } from './oneHop';
 
 export interface Role {
   id: string;
@@ -7,7 +9,7 @@ export interface Role {
   count: number;
   skills: string[];
 }
-export interface Edge { source: string; target: string; weight: number }
+
 export interface Link {
   occupation_id: string;
   name: string;
@@ -17,11 +19,12 @@ export interface Scene {
   roles: Role[];
   edges: Edge[];
   center?: Role;
+  local?: boolean;
   links: Link[];
   path: string[];
 }
 
-export function sceneData({ roles, edges, center, links, path }: Scene) {
+export function sceneData({ roles, edges, center, links, path, local = false }: Scene) {
   const byId = new Map(roles.map(role => [role.id, role]));
   const nodes = path.length ? path.map(id => byId.get(id)!)
     : center ? [center, ...links.map(link => byId.get(link.occupation_id)!)] : roles;
@@ -31,18 +34,18 @@ export function sceneData({ roles, edges, center, links, path }: Scene) {
   const connections = relations.map(edge => ({
     from: indices.get(edge.source)!, to: indices.get(edge.target)!, weight: edge.weight,
   }));
-  const detail = !!center || !!path.length;
+  const detail = local || !!center || !!path.length;
   const sizes = nodes.map((role, index) => detail ? index ? 8 : 13 : 2 + Math.min(9, Math.sqrt(role.count) * 0.24));
-  return { nodes, connections, sizes, detail, route: !!path.length };
+  return { nodes, connections, sizes, detail, local, route: !!path.length };
 }
 
 type Model = ReturnType<typeof sceneData>;
 
-function initialPositions({ nodes, connections, route, detail }: Model) {
+function initialPositions({ nodes, connections, route, detail, local }: Model) {
   const positions = new Float32Array(nodes.length * 2);
   const radius = detail ? 70 : 18 * Math.sqrt(nodes.length);
   nodes.forEach((_, index) => {
-    const distance = radius * Math.sqrt(index / nodes.length);
+    const distance = local && index ? radius * (0.72 + 0.4 * (index % 3) / 2) : radius * Math.sqrt(index / nodes.length);
     positions[index * 2] = route ? index * 65 : distance * Math.cos(index * 2.4);
     positions[index * 2 + 1] = route ? (index % 2) * 20 : distance * Math.sin(index * 2.4);
   });
@@ -109,21 +112,32 @@ function labels(host: HTMLElement, model: Model) {
     context.lineWidth = 4;
     context.strokeStyle = sky;
     context.fillStyle = ink;
+    const points = order.map(index => position(index));
     const occupied: { left: number; right: number; top: number }[] = [];
     const limit = model.detail ? order.length : Math.max(4, Math.min(24, Math.floor(width * height / 40000)));
     for (const index of hovered === undefined ? order : [hovered, ...order.filter(index => index !== hovered)]) {
-      const point = position(index);
+      const point = points[index];
       if (!point) continue;
       const [left, top] = point;
       if (left < 0 || left > width || top < 0 || top > height) continue;
       const active = index === hovered;
       const title = model.nodes[index].name;
-      context.font = (active || model.detail ? '600 14px ' : '500 12px ') + font;
+      const primary = model.local && index === 0;
+      context.font = (active || primary || (model.detail && !model.local) ? '600 14px ' : '500 12px ') + font;
       const half = Math.min(context.measureText(title).width, width - 10) / 2;
       const center = Math.min(width - half - 4, Math.max(half + 4, left));
-      const baseline = top + model.sizes[index] + 21 > height ? top - model.sizes[index] - 7 : top + model.sizes[index] + 16;
-      if (!active && (Math.abs(left - center) > 10 || occupied.some(box =>
-        Math.abs(box.top - baseline) < (model.detail ? 20 : 36) && center + half > box.left && center - half < box.right))) continue;
+      const below = top + model.sizes[index] + 16;
+      const above = top - model.sizes[index] - 7;
+      const candidates = below > height - 4 ? [above] : [below, above];
+      const baseline = candidates.find(line => {
+        if (active) return true;
+        if (line < 16 || (!primary && Math.abs(left - center) > 12)) return false;
+        if (occupied.some(box => Math.abs(box.top - line) < (model.local ? 25 : model.detail ? 20 : 36)
+          && center + half > box.left && center - half < box.right)) return false;
+        return !model.local || primary || !points.some((other, otherIndex) => other && otherIndex !== index
+          && Math.abs(other[0] - center) < half + 7 && Math.abs(other[1] - line + 5) < 14);
+      });
+      if (baseline === undefined) continue;
       occupied.push({ left: center - half - 12, right: center + half + 12, top: baseline });
       context.strokeText(title, center, baseline, width - 10);
       context.fillText(title, center, baseline, width - 10);
@@ -133,7 +147,7 @@ function labels(host: HTMLElement, model: Model) {
 }
 
 export function createGraph(host: HTMLDivElement, model: Model, select: (id: string) => void, motion: boolean, fail: () => void) {
-  const { nodes, connections, sizes, detail, route } = model;
+  const { nodes, connections, sizes, detail, route, local } = model;
   const { sky, ink, hues } = palette(host);
   const holder = document.createElement('div');
   holder.className = 'atlas-renderer';
@@ -171,8 +185,8 @@ export function createGraph(host: HTMLDivElement, model: Model, select: (id: str
     pointGreyoutOpacity: 0.25, linkGreyoutOpacity: 0.08, hoveredPointRingColor: ink,
     linkColorInterpolateFromEndpoints: true, linkOpacity: detail ? 0.8 : 0.22,
     linkDefaultArrows: route, curvedLinks: detail, curvedLinkWeight: 0.18,
-    simulationGravity: detail ? 0.04 : 0.12, simulationRepulsion: detail ? 0.8 : 1.5,
-    simulationLinkDistance: detail ? 60 : 12, simulationLinkSpring: detail ? 0.7 : 0.35,
+    simulationGravity: detail ? 0.04 : 0.12, simulationRepulsion: local ? 2.5 : detail ? 0.8 : 1.5,
+    simulationLinkDistance: local ? 86 : detail ? 60 : 12, simulationLinkSpring: detail ? 0.7 : 0.35,
     simulationFriction: 0.82, simulationDecay: 16000, simulationCollision: 0.7,
     enableSimulation: motion, fitViewOnInit: false, randomSeed: 42,
     onZoomStart: (_, userDriven) => { if (userDriven) clearTimeout(settling); },
@@ -184,7 +198,7 @@ export function createGraph(host: HTMLDivElement, model: Model, select: (id: str
   const fit = (duration: number) => {
     if (!graph.isReady || disposed) return;
     if (nodes.length === 1) graph.zoomToPointByIndex(0, duration, 1);
-    else graph.fitView(duration, detail ? 0.28 : 0.12);
+    else graph.fitView(duration, local ? 0.13 : detail ? 0.28 : 0.12);
     refresh();
   };
   const observer = new ResizeObserver(() => fit(0));
@@ -197,8 +211,10 @@ export function createGraph(host: HTMLDivElement, model: Model, select: (id: str
     })));
     graph.setPointSizes(new Float32Array(sizes.map(size => size * 1.35)));
     graph.setLinks(new Float32Array(connections.flatMap(edge => [edge.from, edge.to])));
-    graph.setLinkWidths(new Float32Array(connections.map(edge => detail ? 1 + edge.weight * 2 : 0.2 + edge.weight)));
-    graph.setLinkStrength(new Float32Array(connections.map(edge => edge.weight)));
+    graph.setLinkWidths(new Float32Array(connections.map(edge =>
+      local && edge.from !== 0 && edge.to !== 0 ? 0.45 : detail ? 1 + edge.weight * 1.5 : 0.2 + edge.weight)));
+    graph.setLinkStrength(new Float32Array(connections.map(edge => local && edge.from !== 0 && edge.to !== 0 ? edge.weight * 0.01 : edge.weight)));
+    if (local) graph.setPinnedPoints([0]);
     graph.trackPointPositionsByIndices(nodes.map((_, index) => index));
     graph.render(animate ? 0.65 : 0, 0);
     fit(0);

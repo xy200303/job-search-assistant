@@ -20,7 +20,7 @@ Web 和微信小程序共用权限、简历和会话服务。管理端保留角�
 | --- | --- |
 | `backend/` | Go 接口、权限、求职工具与职业网络查询 |
 | `web/`、`miniprogram/` | Web 工作台及管理端、微信小程序 |
-| [analytics/](analytics/README.md) | 离线处理招聘数据，生成岗位网络快照 |
+| [tools/data-pipeline/](tools/data-pipeline/README.md) | 离线处理招聘数据，生成岗位网络快照 |
 | [contracts/](contracts/) | 跨端接口契约与测试样例 |
 | `data/` | 本地原始数据、快照与上传文件，业务数据不提交 Git |
 | `deploy/` | [Compose 配置](deploy/docker-compose.yml)、容器构建及备份恢复脚本 |

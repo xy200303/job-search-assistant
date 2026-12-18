@@ -1,10 +1,10 @@
 # 数据分析服务
 
-`analytics` 负责招聘数据清洗、技能匹配、职业聚类、岗位技能网络构建，以及后续的简历文本解析和 Word 生成。它只产出计算结果和文件，不直接修改业务数据库。
+`tools/data-pipeline/` 负责招聘数据清洗、技能匹配、职业聚类、岗位技能网络构建，以及后续的简历文本解析和 Word 生成。它只产出计算结果和文件，不直接修改业务数据库。
 
 ## 环境
 
-需要 Python 3.11 或更高版本。在 `analytics` 目录执行：
+需要 Python 3.11 或更高版本。在 `tools/data-pipeline/` 目录执行：
 
 ```powershell
 python -m venv .venv
@@ -19,7 +19,7 @@ python -m venv .venv
 .\.venv\Scripts\resume-assistant-analytics.exe validate-lexicon
 ```
 
-默认读取 `analytics/lexicon/skills_v1.json`，检查技能编号、名称和别名冲突，并输出技能数量与类别分布。当前词典是基于招聘数据整理的草稿版本；研究稿提到的教师词典没有随附。
+默认读取 `tools/data-pipeline/lexicon/skills_v1.json`，检查技能编号、名称和别名冲突，并输出技能数量与类别分布。当前词典是基于招聘数据整理的草稿版本；研究稿提到的教师词典没有随附。
 
 ## 构建岗位技能网络
 

@@ -57,8 +57,8 @@ data/exports/
 docs/research/*.docx
 miniprogram/project.private.config.json
 
-# Python analytics
-analytics/.venv/
+# Python data pipeline
+tools/data-pipeline/.venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/

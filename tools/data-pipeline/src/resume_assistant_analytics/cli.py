@@ -15,7 +15,7 @@ from .document import render_resume_docx_file
 
 
 def _default_root() -> Path:
-    return Path(__file__).resolve().parents[3]
+    return Path(__file__).resolve().parents[4]
 
 
 def _progress(message: str) -> None:
@@ -39,7 +39,7 @@ def _build_parser() -> argparse.ArgumentParser:
     build.add_argument(
         "--lexicon",
         type=Path,
-        default=_default_root() / "analytics" / "lexicon" / "skills_v1.json",
+        default=Path(__file__).resolve().parents[2] / "lexicon" / "skills_v1.json",
         help="技能词典 JSON 文件",
     )
     build.add_argument(
@@ -79,7 +79,7 @@ def _build_parser() -> argparse.ArgumentParser:
     validate.add_argument(
         "--lexicon",
         type=Path,
-        default=_default_root() / "analytics" / "lexicon" / "skills_v1.json",
+        default=Path(__file__).resolve().parents[2] / "lexicon" / "skills_v1.json",
     )
 
     resume = subparsers.add_parser("parse-resume", help="抽取简历文本、段落和技能证据")
@@ -87,7 +87,7 @@ def _build_parser() -> argparse.ArgumentParser:
     resume.add_argument(
         "--lexicon",
         type=Path,
-        default=_default_root() / "analytics" / "lexicon" / "skills_v1.json",
+        default=Path(__file__).resolve().parents[2] / "lexicon" / "skills_v1.json",
         help="技能词典 JSON 文件",
     )
     render = subparsers.add_parser("render-resume-docx", help="根据结构化简历生成 Word 修订版")

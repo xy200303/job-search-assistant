@@ -18,7 +18,7 @@
 | 后端 | Go 1.26、Gin、GORM、Goose、PostgreSQL、Redis、CloudWeGo Eino，沿用现有版本和依赖 |
 | Web | React、Vite、TypeScript、Ant Design 6、Ant Design X、ECharts、AntV G6、Zustand，沿用 `web/package.json` 锁定版本 |
 | 小程序 | 原生微信小程序 TypeScript、Skyline、glass-easel、TDesign，沿用 `miniprogram/package.json` |
-| 分析服务 | Python 3.11 以上，独立在 `analytics/` 管理依赖，使用 pandas、openpyxl、scikit-learn、pypdf、python-docx |
+| 分析服务 | Python 3.11 以上，独立在 `tools/data-pipeline/` 管理依赖，使用 pandas、openpyxl、scikit-learn、pypdf、python-docx |
 | 数据库 | PostgreSQL 和 Goose 管理业务表，本地端口 5432。Neo4j 仅保存版本化公共图，图查询和自研算法分开 |
 | 模型 | 复用现有模型网关和 Agent 运行骨架，不引入第二套 Agent 框架 |
 
@@ -30,7 +30,7 @@
 backend/                 Go 接口服务
 web/                     React 学生端和管理端
 miniprogram/             原生微信小程序
-analytics/               Python 数据流水线和简历解析服务
+tools/data-pipeline/     Python 数据流水线和简历解析服务
 data/raw/                原始数据和上传文件，不提交 Git
 data/processed/          构建产物，不提交 Git
 contracts/               API 和跨端契约

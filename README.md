@@ -37,7 +37,7 @@ Web 和微信小程序共用权限、简历和会话服务。管理端保留角�
 
 ## 职业网络存储
 
-Web 职业星图由 AntV G6 渲染，小程序使用原生组件。后端 `internal/module/career/` 下的 `resume/` 负责简历与照片，`network/` 负责快照和 Neo4j 读取，`algorithm/` 放图算法。开发时在 `backend/` 运行 `go build -o ./bin/ ./cmd/server ./cmd/graph`，可执行文件统一写入 `bin/`。
+Web 岗位图谱在工作区内使用 Cosmos.gl 渲染，小程序使用原生组件。后端 `internal/module/career/` 下的 `resume/` 负责简历与照片，`network/` 负责快照和 Neo4j 读取，`algorithm/` 放图算法。开发时在 `backend/` 运行 `go build -o ./bin/ ./cmd/server ./cmd/graph`，可执行文件统一写入 `bin/`。
 
 Neo4j 只保存发布快照的公共图数据。Go 的 `career/network.Reader` 提供指定版本、指定职业的原始邻边，排序和技能覆盖率留在 Go，聚类和权重计算留在离线流程。后续算法可直接使用 `network.Open` 的节点、完整边及流式岗位数据，不依赖 Cypher 或 GDS。岗位检索继续读取本地快照。
 

@@ -84,6 +84,14 @@ export default function WorkspaceLayout() {
       return false;
     }
   });
+  useEffect(() => {
+    const narrow = window.matchMedia('(max-width: 768px)');
+    const collapseOnNarrow = () => {
+      if (narrow.matches) setCollapsed(true);
+    };
+    narrow.addEventListener('change', collapseOnNarrow);
+    return () => narrow.removeEventListener('change', collapseOnNarrow);
+  }, []);
   const [pendingDeleteSessionId, setPendingDeleteSessionId] = useState<string | null>(null);
   const [activeViewTab, setActiveViewTab] = useState<ChatViewTab>('chat');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -169,6 +177,7 @@ export default function WorkspaceLayout() {
   };
 
   const handleStartNewChat = (prompt = '') => guardAction(() => {
+    setShowAtlas(false);
     setSelectedProjectId(DEFAULT_PROJECT_ID);
     selectSession(null);
     setActiveViewTab('chat');
@@ -183,6 +192,7 @@ export default function WorkspaceLayout() {
   });
 
   const openSession = (id: string) => {
+    setShowAtlas(false);
     selectSession(id);
     if (actions.some(({ prompt }) => inputVal === prompt)) setInputVal('');
     setActiveViewTab('chat');
@@ -352,7 +362,7 @@ export default function WorkspaceLayout() {
               className="dsh-career-actions"
               mode="inline"
               inlineCollapsed={collapsed}
-              selectable={false}
+              selectedKeys={showAtlas && accessToken ? ['explore'] : []}
               items={actions.map(({ key, icon, label, prompt }) => ({
                 key, icon, label, disabled: isStreaming,
                 onClick: () => {
@@ -409,7 +419,7 @@ export default function WorkspaceLayout() {
                   <Menu
                     mode="inline"
                     className="dsh-session-list"
-                    selectedKeys={activeSessionId ? [activeSessionId] : []}
+                    selectedKeys={!showAtlas && activeSessionId ? [activeSessionId] : []}
                     items={sessionMenuItems}
                     onClick={({ key }) => openSession(key)}
                   />
@@ -548,11 +558,17 @@ export default function WorkspaceLayout() {
           overflow: 'hidden',
         }}
       >
+        {showAtlas && accessToken && (
+          <Suspense fallback={<span>{t('atlas.loading')}</span>}>
+            <CareerAtlas key={tenantId} tenantId={tenantId} accessToken={accessToken}
+              close={() => setShowAtlas(false)} chat={() => handleStartNewChat(t('workspace.prompt3Desc'))} />
+          </Suspense>
+        )}
         <div
           style={{
             flex: 1,
             minWidth: 0,
-            display: 'flex',
+            display: showAtlas && accessToken ? 'none' : 'flex',
             flexDirection: 'column',
             height: '100%',
             overflow: 'hidden',
@@ -600,7 +616,7 @@ export default function WorkspaceLayout() {
           {!accessToken && <Alert banner type="info" showIcon title={t('auth.guestBanner')} />}
 
           <main
-            id="dsh-workspace-main"
+            id={showAtlas && accessToken ? undefined : 'dsh-workspace-main'}
             tabIndex={-1}
             style={{
               flex: 1,
@@ -615,18 +631,9 @@ export default function WorkspaceLayout() {
           </main>
         </div>
 
-        <FilePreviewPane />
+        {!(showAtlas && accessToken) && <FilePreviewPane />}
       </Content>
 
-      {showAtlas && accessToken && (
-        <Suspense fallback={null}>
-          <CareerAtlas key={tenantId} tenantId={tenantId} accessToken={accessToken}
-            close={() => setShowAtlas(false)} chat={() => {
-              setShowAtlas(false);
-              handleStartNewChat(t('workspace.prompt3Desc'));
-            }} />
-        </Suspense>
-      )}
       {showResumes && accessToken && (
         <Suspense fallback={null}>
           <ResumeBook key={tenantId} accessToken={accessToken} tenantId={tenantId} close={() => setShowResumes(false)} />

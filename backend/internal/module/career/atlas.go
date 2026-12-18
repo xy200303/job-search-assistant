@@ -1,10 +1,10 @@
 package career
 
 import (
-	"gitee.com/etvec/aether-pm-hub/backend/internal/module/career/resume"
 	"sort"
 	"strconv"
 
+	"gitee.com/etvec/aether-pm-hub/backend/internal/module/career/resume"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/errs"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/response"
 	"github.com/gin-gonic/gin"
@@ -35,6 +35,12 @@ type atlasNode struct {
 	Anchor string   `json:"anchor,omitempty"`
 }
 
+type atlasEdge struct {
+	Source string  `json:"source"`
+	Target string  `json:"target"`
+	Weight float64 `json:"weight"`
+}
+
 func (catalog *Catalog) overview(offset int) any {
 	ids := make([]string, 0, len(catalog.occupations))
 	for id := range catalog.occupations {
@@ -47,9 +53,18 @@ func (catalog *Catalog) overview(offset int) any {
 		}
 		return first.Count > second.Count
 	})
+	end := min(len(ids), offset+200)
+	page := make(map[string]bool, end-offset)
+	for _, id := range ids[offset:end] {
+		page[id] = true
+	}
+	edges := make([]atlasEdge, 0)
 	strongest := map[string]float64{}
 	anchors := map[string]string{}
 	for _, link := range catalog.edges {
+		if page[link.Source] {
+			edges = append(edges, atlasEdge{link.Source, link.Target, link.Weight})
+		}
 		if link.Weight > strongest[link.Source] {
 			strongest[link.Source] = link.Weight
 			anchors[link.Source] = link.Target
@@ -59,7 +74,6 @@ func (catalog *Catalog) overview(offset int) any {
 			anchors[link.Target] = link.Source
 		}
 	}
-	end := min(len(ids), offset+200)
 	rows := make([]atlasNode, 0, end-offset)
 	for _, id := range ids[offset:end] {
 		role := catalog.occupations[id]
@@ -70,7 +84,7 @@ func (catalog *Catalog) overview(offset int) any {
 		}
 		rows = append(rows, atlasNode{id, role.Name, role.Count, skills, anchors[id]})
 	}
-	return gin.H{"nodes": rows, "version": catalog.version, "total": len(ids), "jobs": len(catalog.jobs)}
+	return gin.H{"nodes": rows, "edges": edges, "version": catalog.version, "total": len(ids), "jobs": len(catalog.jobs)}
 }
 
 func (catalog *Catalog) Network(handler *resume.Handler) gin.HandlerFunc {

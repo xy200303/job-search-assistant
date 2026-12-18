@@ -17,7 +17,7 @@
     "@ant-design/pro-components": "2.8.10",
     "@ant-design/x": "2.10.0",
     "@ant-design/x-markdown": "2.10.0",
-    "@antv/g6": "5.1.1",
+    "@cosmos.gl/graph": "3.6.2",
     "antd": "6.7.2",
     "echarts": "6.1.0",
     "i18next": "27.2.9",

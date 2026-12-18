@@ -1,12 +1,12 @@
-import { ExtensionCategory, Graph, Quadratic, register, type GraphData, type NodeData, type EdgeData } from '@antv/g6';
+import { Graph } from '@cosmos.gl/graph';
 
 export interface Role {
   id: string;
   name: string;
   count: number;
   skills: string[];
-  anchor?: string;
 }
+export interface Edge { source: string; target: string; weight: number }
 export interface Link {
   occupation_id: string;
   name: string;
@@ -14,165 +14,219 @@ export interface Link {
 }
 export interface Scene {
   roles: Role[];
+  edges: Edge[];
   center?: Role;
   links: Link[];
   path: string[];
-  radial: boolean;
-  motion: boolean;
 }
 
-class Signal extends Quadratic {
-  onCreate() {
-    const line = this.getShape('key');
-    line.animate([
-      { lineDashOffset: 0, opacity: 0 },
-      { lineDashOffset: -84, opacity: 1 },
-      { lineDashOffset: -168, opacity: 0 },
-    ], { duration: 1700, iterations: 2, delay: Number(this.id.split('-')[1]) * 150 });
-  }
-}
-register(ExtensionCategory.EDGE, 'atlas-signal', Signal);
-
-function constellations(roles: Role[]) {
-  const parents = new Map(roles.map(role => [role.id, role.id]));
-  function root(id: string) {
-    while (parents.has(id) && parents.get(id) !== id) id = parents.get(id)!;
-    return id;
-  }
-  for (const role of roles) {
-    if (role.anchor && parents.has(role.anchor)) parents.set(root(role.id), root(role.anchor));
-  }
-  const groups = new Map<string, Role[]>();
-  for (const role of roles) {
-    const key = root(role.id);
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key)!.push(role);
-  }
-  return [...groups.values()].sort((left, right) => right.length - left.length);
+export function sceneData({ roles, edges, center, links, path }: Scene) {
+  const byId = new Map(roles.map(role => [role.id, role]));
+  const nodes = path.length ? path.map(id => byId.get(id)!)
+    : center ? [center, ...links.map(link => byId.get(link.occupation_id)!)] : roles;
+  const relations = path.length ? path.slice(1).map((target, index) => ({ source: path[index], target, weight: 1 }))
+    : center ? links.map(link => ({ source: center.id, target: link.occupation_id, weight: link.weight })) : edges;
+  const indices = new Map(nodes.map((role, index) => [role.id, index]));
+  const connections = relations.map(edge => ({
+    from: indices.get(edge.source)!, to: indices.get(edge.target)!, weight: edge.weight,
+  }));
+  const detail = !!center || !!path.length;
+  const sizes = nodes.map((role, index) => detail ? index ? 8 : 13 : 2 + Math.min(9, Math.sqrt(role.count) * 0.24));
+  return { nodes, connections, sizes, detail, route: !!path.length };
 }
 
-export function sceneData(scene: Scene, host: HTMLElement): GraphData {
-  const { roles, links, center, path, motion, radial } = scene;
-  const css = getComputedStyle(host);
-  const color = (key: string) => css.getPropertyValue('--atlas-' + key).trim();
-  const width = host.clientWidth;
-  const height = host.clientHeight;
-  const compact = width < 560;
-  const nodes: NodeData[] = [];
-  const edges: EdgeData[] = [];
-  const detailed = Boolean(center);
-  function star(role: Role, left: number, top: number, size: number, group: number, label: boolean, primary = false) {
-    const tint = color('hue' + (group % 7));
-    const name = role.name;
-    const limit = compact ? 6 : 16;
-    nodes.push({
-      id: role.id, data: { name },
-      style: {
-        x: left, y: top, size, fill: tint, stroke: color('ink'), lineWidth: primary ? 2 : size > 10 ? 1 : 0,
-        cursor: role.id === 'self' ? 'default' : 'pointer',
-        shadowColor: tint, shadowBlur: primary ? 29 : size > 6 ? 11 : 0,
-        halo: primary || label, haloFill: tint, haloFillOpacity: 0.12, haloLineWidth: primary ? 18 : 6,
-        haloStroke: tint, haloStrokeOpacity: 0.15,
-        labelText: label ? name.length > limit ? name.slice(0, limit) + '…' : name : '',
-        labelPlacement: 'bottom', labelOffsetY: primary ? 16 : 8,
-        labelFontSize: primary ? 16 : compact ? 11 : 13, labelFontWeight: primary ? 700 : 500,
-        labelFill: color('ink'), labelStroke: color('sky'), labelLineWidth: 3,
-        zIndex: primary ? 12 : label ? 10 : 1,
-      },
-    });
-  }
-  function connect(source: string, target: string, group: number, step: number, weight: number) {
-    edges.push({
-      source, target, type: 'quadratic',
-      id: path.length ? 'step-' + step + '-' + source + '-' + target : 'line-' + source + '-' + target,
-      style: {
-        stroke: color('hue' + (group % 7)), strokeOpacity: detailed ? 0.74 : 0.34,
-        curveOffset: detailed ? 18 : 4, lineWidth: detailed ? 0.6 + weight * 2 : 0.75,
-        zIndex: detailed ? step : 0, endArrow: path.length > 0,
-      },
-    });
-    if (detailed && motion) {
-      edges.push({
-        id: 'signal-' + step + '-' + source + '-' + target, source, target, type: 'atlas-signal',
-        style: {
-          stroke: color('ink'), curveOffset: 18, lineDash: [4, 80],
-          lineCap: 'round', lineWidth: 3, pointerEvents: 'none', zIndex: step + 1,
-        },
-      });
-    }
-  }
-  if (path.length) {
-    const columns = Math.min(path.length, Math.max(2, Math.floor(width / 155)));
-    const rows = Math.ceil(path.length / columns);
-    path.forEach((id, index) => {
-      const row = Math.floor(index / columns);
-      const col = row % 2 ? columns - 1 - index % columns : index % columns;
-      const left = width * (col + 0.5) / columns;
-      const top = height / 2 + (row - (rows - 1) / 2) * 126 + (col % 2 ? 16 : -16) - 14;
-      star(roles.find(role => role.id === id)!, left, top, 22, index, true, index === 0 || index === path.length - 1);
-      if (index) connect(path[index - 1], id, index, index, 0.8);
-    });
-  } else if (center) {
-    star(center, width / 2, height / 2 - 14, 34, 0, true, true);
-    links.forEach((link, index) => {
-      const angle = Math.PI * 2 * index / links.length - Math.PI / 2;
-      const left = width / 2 + Math.cos(angle) * Math.min(width * 0.36, height * 0.54);
-      const top = height / 2 - 14 + Math.sin(angle) * height * 0.345;
-      const role = roles.find(item => item.id === link.occupation_id)!;
-      star(role, left, top, 12 + 13 * link.weight, index + 1, true);
-      connect(center.id, role.id, index + 1, index, link.weight);
-    });
-  } else {
-    const groups = constellations(roles);
-    const seen = new Set<string>();
-    const lanes = Array.from({ length: 7 }, () => [] as Role[]);
-    for (const group of groups) {
-      const lane = lanes.reduce((best, next) => best.length <= next.length ? best : next);
-      lane.push(...group);
-    }
-    const span = Math.min(width * 0.92, height * 1.32);
-    lanes.forEach((lane, group) => {
-      const angle = Math.PI * (group - 1) / 3;
-      const dx = group ? span * Math.cos(angle) * 0.333 : 0;
-      const dy = group ? Math.min(height, width * 1.4) * Math.sin(angle) * 0.362 : 0;
-      lane.forEach((role, index) => {
-        const radius = Math.sqrt(index / lane.length) * span * 0.157;
-        const phase = index * 2.39996 + group;
-        const ring = 0.21 + 0.26 * Math.sqrt(index / lane.length);
-        const theta = (group + 0.5 + 0.94 * ((index * 0.618) % 1 - 0.5)) * 2 * Math.PI / 7;
-        const left = width / 2 + (radial ? Math.cos(theta) * ring * width : dx + radius * Math.cos(phase));
-        const top = height / 2 + (radial ? Math.sin(theta) * ring * height : dy + radius * Math.sin(phase) * 0.76);
-        star(role, left, top, index ? Math.min(10, 3 + Math.sqrt(role.count) / 3) : 16, group, index === 0);
-        if (role.anchor && !seen.has(role.anchor + '/' + role.id)) {
-          connect(role.id, role.anchor, group, 0, 0);
-          seen.add(role.id + '/' + role.anchor);
+type Model = ReturnType<typeof sceneData>;
+
+function initialPositions({ nodes, connections, route, detail }: Model) {
+  const positions = new Float32Array(nodes.length * 2);
+  const radius = detail ? 70 : 18 * Math.sqrt(nodes.length);
+  nodes.forEach((_, index) => {
+    const distance = radius * Math.sqrt(index / nodes.length);
+    positions[index * 2] = route ? index * 65 : distance * Math.cos(index * 2.4);
+    positions[index * 2 + 1] = route ? (index % 2) * 20 : distance * Math.sin(index * 2.4);
+  });
+  if (!detail) {
+    const delta = new Float32Array(positions.length);
+    for (let step = 0; step < 45; step++) {
+      delta.fill(0);
+      for (const { from, to, weight } of connections) {
+        for (let axis = 0; axis < 2; axis++) {
+          const force = (positions[to * 2 + axis] - positions[from * 2 + axis]) * weight * 0.014;
+          delta[from * 2 + axis] += force;
+          delta[to * 2 + axis] -= force;
         }
-      });
-    });
+      }
+      for (let index = 0; index < positions.length; index += 2) {
+        for (let sample = 1; sample <= 20; sample++) {
+          const other = (index + 2 * (step * 31 + sample * 97)) % positions.length;
+          const dx = positions[index] - positions[other];
+          const dy = positions[index + 1] - positions[other + 1];
+          const strength = 38 / (dx * dx + dy * dy + 16);
+          delta[index] += dx * strength;
+          delta[index + 1] += dy * strength;
+        }
+      }
+      for (let index = 0; index < positions.length; index++) positions[index] += Math.min(20, Math.max(-20, delta[index]));
+    }
   }
-  return { nodes, edges };
+  for (let index = 0; index < positions.length; index++) positions[index] += 2048;
+  return positions;
 }
 
-export function createGraph(host: HTMLElement, select: (id: string) => void, motion: boolean) {
-  const graph = new Graph({
-    container: host, width: host.clientWidth, height: host.clientHeight,
-    animation: motion ? { duration: 480, easing: 'ease-in-out' } : false,
-    zoomRange: [0.25, 5],
-    behaviors: ['drag-canvas', 'zoom-canvas', 'drag-element', {
-      type: 'hover-activate', degree: 1, state: 'active', inactiveState: 'dim',
-    }],
-    node: {
-      state: {
-        active: { halo: true, haloLineWidth: 12, lineWidth: 2, labelText: data => String(data.data?.name || '') },
-        dim: { opacity: 0.24 },
-      },
+function palette(host: HTMLElement) {
+  const style = getComputedStyle(host);
+  const color = (key: string) => style.getPropertyValue('--atlas-' + key).trim();
+  return { sky: color('sky'), ink: color('ink'), hues: Array.from({ length: 7 }, (_, index) => color('hue' + index)) };
+}
+
+function group(role: Role) {
+  let hash = 0;
+  for (const char of role.skills[0] || role.name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return hash % 7;
+}
+
+function labels(host: HTMLElement, model: Model) {
+  const layer = document.createElement('canvas');
+  layer.className = 'atlas-labels';
+  host.append(layer);
+  const context = layer.getContext('2d')!;
+  const order = model.nodes.map((_, index) => index);
+  const font = getComputedStyle(host).fontFamily;
+  const { ink, sky } = palette(host);
+  return (position: (index: number) => number[] | undefined, hovered?: number) => {
+    const width = host.clientWidth;
+    const height = host.clientHeight;
+    const ratio = window.devicePixelRatio || 1;
+    if (layer.width !== Math.round(width * ratio) || layer.height !== Math.round(height * ratio)) {
+      layer.width = Math.round(width * ratio);
+      layer.height = Math.round(height * ratio);
+    }
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    context.clearRect(0, 0, width, height);
+    context.textAlign = 'center';
+    context.lineJoin = 'round';
+    context.lineWidth = 4;
+    context.strokeStyle = sky;
+    context.fillStyle = ink;
+    const occupied: { left: number; right: number; top: number }[] = [];
+    const limit = model.detail ? order.length : Math.max(4, Math.min(24, Math.floor(width * height / 40000)));
+    for (const index of hovered === undefined ? order : [hovered, ...order.filter(index => index !== hovered)]) {
+      const point = position(index);
+      if (!point) continue;
+      const [left, top] = point;
+      if (left < 0 || left > width || top < 0 || top > height) continue;
+      const active = index === hovered;
+      const name = model.nodes[index].name;
+      const title = active || model.detail ? name : name.replace(/相关岗位(?=（|$)/, '');
+      context.font = (active || model.detail ? '600 14px ' : '500 12px ') + font;
+      const half = Math.min(context.measureText(title).width, width - 10) / 2;
+      const center = Math.min(width - half - 4, Math.max(half + 4, left));
+      const baseline = top + model.sizes[index] + 21 > height ? top - model.sizes[index] - 7 : top + model.sizes[index] + 16;
+      if (!active && (Math.abs(left - center) > 10 || occupied.some(box =>
+        Math.abs(box.top - baseline) < (model.detail ? 20 : 36) && center + half > box.left && center - half < box.right))) continue;
+      occupied.push({ left: center - half - 12, right: center + half + 12, top: baseline });
+      context.strokeText(title, center, baseline, width - 10);
+      context.fillText(title, center, baseline, width - 10);
+      if (occupied.length >= limit) break;
+    }
+  };
+}
+
+export function createGraph(host: HTMLDivElement, model: Model, select: (id: string) => void, motion: boolean, fail: () => void) {
+  const { nodes, connections, sizes, detail, route } = model;
+  const { sky, ink, hues } = palette(host);
+  const holder = document.createElement('div');
+  holder.className = 'atlas-renderer';
+  host.replaceChildren(holder);
+  const paint = labels(host, model);
+  let disposed = false;
+  let hovered: number | undefined;
+  let frame = 0;
+  let animate = motion;
+  const refresh = () => {
+    if (disposed || frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (!graph.isReady) return;
+      const points = graph.getTrackedPointPositionsMap();
+      paint(index => {
+        const point = points.get(index);
+        return point && graph.spaceToScreenPosition(point);
+      }, hovered);
+    });
+  };
+  function highlight(index?: number) {
+    hovered = index;
+    if (!detail) {
+      graph.setConfigPartial({
+        highlightedPointIndices: index === undefined ? undefined : [index, ...graph.getNeighboringPointIndices(index)],
+        highlightedLinkIndices: index === undefined ? undefined : graph.getConnectedLinkIndices(index),
+      });
+    }
+    refresh();
+  }
+  let settling = 0;
+  const graph = new Graph(holder, {
+    backgroundColor: sky, transitionDuration: 0, enableDrag: true, scalePointsOnZoom: false, scaleLinksOnZoom: false,
+    pointGreyoutOpacity: 0.25, linkGreyoutOpacity: 0.08, hoveredPointRingColor: ink,
+    linkColorInterpolateFromEndpoints: true, linkOpacity: detail ? 0.8 : 0.22,
+    linkDefaultArrows: route, curvedLinks: detail, curvedLinkWeight: 0.18,
+    simulationGravity: detail ? 0.04 : 0.12, simulationRepulsion: detail ? 0.8 : 1.5,
+    simulationLinkDistance: detail ? 60 : 12, simulationLinkSpring: detail ? 0.7 : 0.35,
+    simulationFriction: 0.82, simulationDecay: 16000, simulationCollision: 0.7,
+    enableSimulation: motion, fitViewOnInit: false, randomSeed: 42,
+    onZoomStart: (_, userDriven) => { if (userDriven) clearTimeout(settling); },
+    onDragStart: () => clearTimeout(settling),
+    onSimulationTick: refresh, onSimulationEnd: refresh, onZoom: refresh, onDrag: refresh,
+    onPointClick: index => { if (nodes[index].id !== 'self') select(nodes[index].id); },
+    onPointMouseOver: index => highlight(index), onPointMouseOut: () => highlight(),
+  });
+  const fit = (duration: number) => {
+    if (!graph.isReady || disposed) return;
+    if (nodes.length === 1) graph.zoomToPointByIndex(0, duration, 1);
+    else graph.fitView(duration, detail ? 0.28 : 0.12);
+    refresh();
+  };
+  const observer = new ResizeObserver(() => fit(0));
+  void graph.ready.then(() => {
+    if (disposed) return;
+    graph.setPointPositions(initialPositions(model), true);
+    graph.setPointColors(new Float32Array(nodes.flatMap((role, index) => {
+      const hex = detail && !index ? ink : hues[group(role)];
+      return [1, 3, 5].map(offset => parseInt(hex.slice(offset, offset + 2), 16) / 255).concat(1);
+    })));
+    graph.setPointSizes(new Float32Array(sizes.map(size => size * 1.35)));
+    graph.setLinks(new Float32Array(connections.flatMap(edge => [edge.from, edge.to])));
+    graph.setLinkWidths(new Float32Array(connections.map(edge => detail ? 1 + edge.weight * 2 : 0.2 + edge.weight)));
+    graph.setLinkStrength(new Float32Array(connections.map(edge => edge.weight)));
+    graph.trackPointPositionsByIndices(nodes.map((_, index) => index));
+    graph.render(animate ? 0.65 : 0, 0);
+    fit(0);
+    observer.observe(host);
+    if (animate) settling = window.setTimeout(() => fit(500), 1250);
+  }).catch(() => { if (!disposed) fail(); });
+  return {
+    zoom: (factor: number) => {
+      clearTimeout(settling);
+      if (graph.isReady) graph.setZoomLevel(graph.getZoomLevel() * factor, animate ? 220 : 0);
     },
-    edge: { state: { dim: { opacity: 0.08 }, active: { lineWidth: 2.5, strokeOpacity: 1 } } },
-  });
-  graph.on('node:click', event => {
-    if (!('target' in event)) return;
-    const id = (event.target as { id: string }).id;
-    if (id !== 'self') select(id);
-  });
-  return graph;
+    fit: () => fit(animate ? 350 : 0),
+    motion: (enabled: boolean) => {
+      if (animate === enabled) return;
+      animate = enabled;
+      clearTimeout(settling);
+      graph.setConfigPartial({ enableSimulation: enabled });
+      if (enabled) graph.start(0.35);
+      else graph.pause();
+      refresh();
+    },
+    destroy: () => {
+      disposed = true;
+      observer.disconnect();
+      clearTimeout(settling);
+      cancelAnimationFrame(frame);
+      graph.destroy();
+      host.replaceChildren();
+    },
+  };
 }

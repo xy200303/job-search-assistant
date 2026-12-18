@@ -295,6 +295,16 @@ components:
               anchor: { type: string }
               count: { type: integer }
               skills: { type: array, items: { type: string } }
+        edges:
+          type: array
+          description: 全景按 source 所在页返回相似关系，target 可能位于其他页。按同一版本合并各页后绘制。
+          items:
+            type: object
+            required: [source, target, weight]
+            properties:
+              source: { type: string }
+              target: { type: string }
+              weight: { type: number }
         neighbors:
           type: array
           maxItems: 8

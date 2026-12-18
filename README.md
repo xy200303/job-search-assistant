@@ -23,7 +23,7 @@
 | [analytics/](analytics/README.md) | 离线处理招聘数据，生成岗位网络快照 |
 | [contracts/](contracts/) | 跨端接口契约与测试样例 |
 | `data/` | 本地原始数据、快照与上传文件，业务数据不提交 Git |
-| `deploy/` | 容器构建及备份恢复脚本 |
+| `deploy/` | [Compose 配置](deploy/docker-compose.yml)、容器构建及备份恢复脚本 |
 | `docs/` | 现行方案、研究材料和历史归档 |
 
 `app/`、`desktop/` 是原工程只读基线，保留现有 CI 检查。当前简历读写由 Go 工具实现，运行时无需创建空的 `skills/` 目录。
@@ -44,25 +44,27 @@ Neo4j 只保存发布快照的公共图数据。Go 的 `career/network.Reader` �
 在已有部署的环境文件中单独设置随机的 `CAREER_GRAPH_PASSWORD` 和 `CAREER_GRAPH_URL=http://neo4j:7474`，启用 `COMPOSE_PROFILES=graph`。仅使用内部网络。先备份环境文件、数据和数据库，确保 `SNAPSHOT_VERSION` 指向已发布目录，再执行以下操作。
 
 ```sh
-docker compose --env-file .env.prod up -d --wait neo4j
-docker compose --env-file .env.prod build hub
-docker compose --env-file .env.prod run --rm --no-deps --entrypoint /app/graph hub import
-docker compose --env-file .env.prod run --rm --no-deps --entrypoint /app/graph hub verify
-docker compose --env-file .env.prod up -d --no-deps --wait hub
+docker compose -f deploy/docker-compose.yml --env-file .env.prod up -d --wait neo4j
+docker compose -f deploy/docker-compose.yml --env-file .env.prod build hub
+docker compose -f deploy/docker-compose.yml --env-file .env.prod run --rm --no-deps --entrypoint /app/graph hub import
+docker compose -f deploy/docker-compose.yml --env-file .env.prod run --rm --no-deps --entrypoint /app/graph hub verify
+docker compose -f deploy/docker-compose.yml --env-file .env.prod up -d --no-deps --wait hub
 ```
 
 导入按每批 1000 条写入，可对同一快照重试。五个输入文件的摘要必须一致，变更时发布新版本。核对节点、各类边数量以及每个职业的邻接结果后再切换应用。切换回旧版本时改回原快照并重建 hub。连接失败、查询超时、版本未就绪时回退至同版快照。清空 `CAREER_GRAPH_URL` 并重建 hub 可停用图查询。Neo4j 卷丢失可用保留的发布快照重新导入。
 
 ## Docker 部署
 
+从仓库根目录执行以下命令。Compose 文件和 Dockerfile 放在 `deploy/`，环境文件和 `data/` 留在根目录。开发环境将命令中的 `.env.prod` 换为 `.env.dev`。
+
 在仓库根目录运行。已有环境保留原 `.env.prod`，不要覆盖、重新生成密钥或修改项目名。首次部署从 `.env.example` 复制，文件权限设为 `600`。生产设置 `COMPOSE_PROJECT_NAME=job-search-assistant`、`HUB_IMAGE=job-search-assistant:prod`、`APP_ENV=production`、`APP_BASE_URL=https://job.etvec.cn`。为 `POSTGRES_PASSWORD`、`REDIS_PASSWORD`、`RUNBOX_API_KEY`、`JWT_SECRET`、`FILE_LINK_SECRET`、`CRYPTO_MASTER_KEY` 和 `ADMIN_PASSWORD` 分别生成独立的 32 字节随机十六进制串，并设置管理员手机号。
 
 将处理后的岗位快照放入 `data/processed/<SNAPSHOT_VERSION>/`，确保容器用户 `10001:10001` 可读写 `data/processed`、`data/raw`、`data/storage`。数据和密钥不进入 Git 或镜像。开发全栈部署使用单独的工作目录、`.env.dev`、项目名、镜像标签及端口，避免共用 `data/`。原生开发的 DSN、服务地址和文件路径不用于容器内部。
 
 ```sh
-docker compose --env-file .env.prod config --quiet
-docker compose --env-file .env.prod up -d --build --wait
-docker compose --env-file .env.prod ps
+docker compose -f deploy/docker-compose.yml --env-file .env.prod config --quiet
+docker compose -f deploy/docker-compose.yml --env-file .env.prod up -d --build --wait
+docker compose -f deploy/docker-compose.yml --env-file .env.prod ps
 curl -fsS http://127.0.0.1:18086/readyz
 ```
 

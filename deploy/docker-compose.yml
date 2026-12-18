@@ -83,7 +83,7 @@ services:
     <<: *common
     image: ${HUB_IMAGE:-job-search-assistant:local}
     build:
-      context: .
+      context: ..
       dockerfile: deploy/Dockerfile
       args:
         NODE_IMAGE: ${NODE_IMAGE:-node:24-alpine}
@@ -140,7 +140,7 @@ services:
       TZ: Asia/Shanghai
     networks: [default, database, sandbox, documents, career_graph]
     ports: ['127.0.0.1:${HUB_PORT:-18086}:8080']
-    volumes: ['./data:/data']
+    volumes: ['../data:/data']
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     healthcheck:

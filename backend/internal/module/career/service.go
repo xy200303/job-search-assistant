@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"gitee.com/etvec/aether-pm-hub/backend/internal/module/career/algorithm"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/career/network"
 	"io"
 	"os"
@@ -34,6 +35,13 @@ type occupation struct {
 	Rates map[string]float64 `json:"skill_rates"`
 }
 type edge = network.Edge
+
+func (catalog *Catalog) shortestPath(start, goal string) []string {
+	return algorithm.ShortestPath(start, goal, catalog.edges, func(id string) bool {
+		_, exists := catalog.occupations[id]
+		return exists
+	})
+}
 
 type Catalog struct {
 	graph       network.Reader

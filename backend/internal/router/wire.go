@@ -18,6 +18,7 @@ import (
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/career"
 	careercontract "gitee.com/etvec/aether-pm-hub/backend/internal/module/career/contract"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/career/network/neo4j"
+	"gitee.com/etvec/aether-pm-hub/backend/internal/module/career/resume"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/dossier"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/eventhub"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/file"
@@ -120,7 +121,7 @@ func WireWithDeps(cfg *config.Config, dbStore *database.Store, sessions *redisst
 			atlas = catalog
 		}
 	}
-	resumes := career.NewResumes(dbStore, fileSvc)
+	resumes := resume.NewService(dbStore, fileSvc)
 	toolRuntime := toolhub.NewRuntime(dbStore, jobs, bridgeSvc, bridgeSvc.TicketGuard()).
 		WithSandbox(sb, fileSvc).
 		WithResumes(resumes).
@@ -164,7 +165,7 @@ func WireWithDeps(cfg *config.Config, dbStore *database.Store, sessions *redisst
 	opAuditMW := c.Audit.OperationAuditMiddleware()
 	apiV1 := r.Group("/api/v1", authMW, opAuditMW)
 	registerWorkspaceRoutes(apiV1, c)
-	registerCareerRoutes(apiV1, c, &career.ResumeHandler{Access: acc, Service: resumes, Files: fileSvc, Advise: agentSvc.AdvisePortrait}, atlas)
+	registerCareerRoutes(apiV1, c, &resume.Handler{Access: acc, Service: resumes, Files: fileSvc, Advise: agentSvc.AdvisePortrait}, atlas)
 	registerAdminRoutes(r.Group("/api/v1/admin", authMW, opAuditMW), c)
 
 	// Single-point deployment mode gate:

@@ -1,18 +1,22 @@
 #!/usr/bin/env sh
-# 从指定备份目录校验并恢复 PostgreSQL 与卷宗库文件
 set -eu
 
-SRC="${1:?Usage: restore.sh <backup_dir>}"
-echo "[1/3] Verifying checksums in ${SRC}..."
-(cd "${SRC}" && sha256sum -c SHA256SUMS)
-
-echo "[2/3] Restoring PostgreSQL database..."
-pg_restore --clean --if-exists -d "${POSTGRES_DSN:?POSTGRES_DSN is required}" "${SRC}/db.dump"
-
-if [ -f "${SRC}/storage.tar.gz" ] && [ -n "${STORAGE_LOCAL_DIR:-}" ]; then
-  echo "[3/3] Restoring dossier & attachment files..."
-  mkdir -p "${STORAGE_LOCAL_DIR}"
-  tar -xzf "${SRC}/storage.tar.gz" -C "${STORAGE_LOCAL_DIR}"
+source_dir=${1:?Usage: restore.sh <backup_dir>}
+database=${DATABASE_DSN:-${POSTGRES_DSN:-}}
+storage=${UPLOAD_LOCAL_DIR:-${STORAGE_LOCAL_DIR:-}}
+: "${database:?DATABASE_DSN is required}"
+(cd "$source_dir" && sha256sum -c SHA256SUMS)
+grep -Eq '^[[:xdigit:]]{64} [ *]db\.dump$' "$source_dir/SHA256SUMS"
+if [ -f "$source_dir/storage.tar.gz" ]; then
+  : "${storage:?UPLOAD_LOCAL_DIR is required for a backup with files}"
+  grep -Eq '^[[:xdigit:]]{64} [ *]storage\.tar\.gz$' "$source_dir/SHA256SUMS"
+  tar -tzf "$source_dir/storage.tar.gz" >/dev/null
+  mkdir -p "$storage"
+  test -w "$storage"
 fi
 
+pg_restore --single-transaction --clean --if-exists -d "$database" "$source_dir/db.dump"
+if [ -f "$source_dir/storage.tar.gz" ]; then
+  tar -xzf "$source_dir/storage.tar.gz" -C "$storage"
+fi
 echo "Restore completed successfully."

@@ -4,11 +4,12 @@ import (
 	"net/http"
 
 	"gitee.com/etvec/aether-pm-hub/backend/internal/module/career"
+	"gitee.com/etvec/aether-pm-hub/backend/internal/module/career/resume"
 	"github.com/gin-gonic/gin"
 )
 
-func registerCareerRoutes(api *gin.RouterGroup, c *Container, h *career.ResumeHandler, atlas *career.Catalog) {
-	api.GET("/career/network", c.Access.Require("workspace.chat.invoke"), h.Network(atlas))
+func registerCareerRoutes(api *gin.RouterGroup, c *Container, h *resume.Handler, atlas *career.Catalog) {
+	api.GET("/career/network", c.Access.Require("workspace.chat.invoke"), atlas.Network(h))
 	resumes := api.Group("/resumes", c.Access.Require("workspace.chat.invoke"))
 	resumes.GET("", h.List)
 	resumes.GET("/:id", h.Get)

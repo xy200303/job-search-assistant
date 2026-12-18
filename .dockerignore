@@ -9,8 +9,6 @@
 !web/vite.config.ts
 !web/public/**
 !web/src/**
-!analytics/pyproject.toml
-!analytics/src/**
 **/.env*
 **/__pycache__
 **/*.pyc

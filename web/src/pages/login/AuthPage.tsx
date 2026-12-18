@@ -719,7 +719,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
       </main>
 
       <footer className="pm-auth-footer">
-        {t('app.name')} · Web / Desktop / App / MiniProgram
+        {t('app.name')}
       </footer>
     </div>
   );

@@ -1,11 +1,18 @@
-package career
+package algorithm
 
-import "slices"
+import (
+	"slices"
 
-func (catalog *Catalog) shortestPath(start, goal string) []string {
+	"gitee.com/etvec/aether-pm-hub/backend/internal/module/career/network"
+)
+
+func ShortestPath(start, goal string, edges []network.Edge, exists func(string) bool) []string {
+	if !exists(start) || !exists(goal) {
+		return []string{}
+	}
 	adjacent := make(map[string][]string)
-	for _, link := range catalog.edges {
-		if catalog.occupations[link.Source].ID == "" || catalog.occupations[link.Target].ID == "" {
+	for _, link := range edges {
+		if !exists(link.Source) || !exists(link.Target) {
 			continue
 		}
 		adjacent[link.Source] = append(adjacent[link.Source], link.Target)

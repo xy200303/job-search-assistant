@@ -1,6 +1,7 @@
 package career
 
 import (
+	"gitee.com/etvec/aether-pm-hub/backend/internal/module/career/resume"
 	"sort"
 	"strconv"
 
@@ -72,9 +73,9 @@ func (catalog *Catalog) overview(offset int) any {
 	return gin.H{"nodes": rows, "version": catalog.version, "total": len(ids), "jobs": len(catalog.jobs)}
 }
 
-func (handler *ResumeHandler) Network(catalog *Catalog) gin.HandlerFunc {
+func (catalog *Catalog) Network(handler *resume.Handler) gin.HandlerFunc {
 	return func(request *gin.Context) {
-		tenant, user, ok := handler.actor(request)
+		tenant, user, ok := handler.Actor(request)
 		if !ok {
 			return
 		}

@@ -73,8 +73,6 @@ Page({
     disclaimer: t('app.disclaimer'),
     navLabels: {
       newChat: t('nav.newChat'),
-      assistant: t('nav.assistant'),
-      scheduler: t('nav.scheduler'),
       settings: t('nav.settings'),
       resumes: t('resume.home'),
     },

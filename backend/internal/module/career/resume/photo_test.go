@@ -1,4 +1,4 @@
-package career
+package resume
 
 import (
 	"image"

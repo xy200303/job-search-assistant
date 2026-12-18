@@ -1,38 +1,28 @@
 import {
-  BellOutlined,
   CompassOutlined,
   FileSearchOutlined,
   FileTextOutlined,
   AudioOutlined,
   ClockCircleOutlined,
   DeleteOutlined,
-  DesktopOutlined,
-  DownloadOutlined,
   EllipsisOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
-  MessageOutlined,
   PlusCircleOutlined,
   PushpinFilled,
   PushpinOutlined,
-  ReloadOutlined,
   SafetyCertificateOutlined,
   SearchOutlined,
   SettingOutlined,
   ThunderboltOutlined,
   UserOutlined,
-  WechatOutlined,
 } from '@ant-design/icons';
 import {
   Alert,
-  App as AntdApp,
   Avatar,
-  Badge,
-  Breadcrumb,
   Button,
   Dropdown,
-  Empty,
   Flex,
   Input,
   Layout,
@@ -40,14 +30,12 @@ import {
   Popover,
   Space,
   Tabs,
-  Tag,
   Tooltip,
   Typography,
 } from 'antd';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { type EventInboxItemDTO, hubApi } from '@/api/hubApi';
 import { AetherLogo } from '@/components/common/AetherLogo';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { FilePreviewPane } from '@/components/common/FilePreviewPane';
@@ -55,12 +43,10 @@ import {
   type SettingsTabKey,
   WorkspaceSettingsModal,
 } from '@/components/common/WorkspaceSettingsModal';
-import { AssistantModule } from '@/pages/workspace/modules/AssistantModule';
 import { ChatStage, type ChatViewTab } from '@/pages/workspace/modules/ChatStage';
-import { SchedulerModule } from '@/pages/workspace/modules/SchedulerModule';
 import { filterAuthorizedMenuTree, flattenAuthorizedLeafPaths } from '@/router/adminMenus';
 import { useAuthStore } from '@/stores/useAuthStore';
-import { DEFAULT_PROJECT_ID, useChatStore, type WorkspaceModule } from '@/stores/useChatStore';
+import { DEFAULT_PROJECT_ID, useChatStore } from '@/stores/useChatStore';
 import { L } from '@/types/domain';
 
 const { Sider, Content } = Layout;
@@ -69,7 +55,6 @@ const CareerAtlas = lazy(() => import('@/pages/career/CareerAtlas'));
 
 export default function WorkspaceLayout() {
   const { t } = useTranslation();
-  const { message } = AntdApp.useApp();
   const navigate = useNavigate();
 
   const accessToken = useAuthStore((s) => s.accessToken);
@@ -84,17 +69,12 @@ export default function WorkspaceLayout() {
   const [showResumes, setShowResumes] = useState(false);
   const [showAtlas, setShowAtlas] = useState(false);
 
-  const activeModule = useChatStore((s) => s.activeModule);
-  const setActiveModule = useChatStore((s) => s.setActiveModule);
   const sessions = useChatStore((s) => s.sessions);
   const setSelectedProjectId = useChatStore((s) => s.setSelectedProjectId);
   const activeSessionId = useChatStore((s) => s.activeSessionId);
   const selectSession = useChatStore((s) => s.selectSession);
   const togglePinSession = useChatStore((s) => s.togglePinSession);
   const deleteSession = useChatStore((s) => s.deleteSession);
-  const pcBridgeOnline = useChatStore((s) => s.pcBridgeOnline);
-  const togglePcBridge = useChatStore((s) => s.togglePcBridge);
-  const refreshSessionsAndDossiers = useChatStore((s) => s.refreshSessionsAndDossiers);
 
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && window.innerWidth <= 768) return true;
@@ -109,28 +89,8 @@ export default function WorkspaceLayout() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [wsKeyword, setWsKeyword] = useState('');
   const [accountPopoverOpen, setAccountPopoverOpen] = useState(false);
-  const [inboxOpen, setInboxOpen] = useState(false);
-  const [inboxItems, setInboxItems] = useState<EventInboxItemDTO[]>([]);
-  const [inboxLoading, setInboxLoading] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTabKey>('account');
-
-  const loadInbox = useCallback(() => {
-    if (!accessToken) {
-      setInboxItems([]);
-      return;
-    }
-    setInboxLoading(true);
-    void hubApi
-      .listEventInbox(accessToken, tenantId)
-      .then((rows) => setInboxItems(Array.isArray(rows) ? rows : []))
-      .catch(() => undefined)
-      .finally(() => setInboxLoading(false));
-  }, [accessToken, tenantId]);
-
-  useEffect(() => {
-    loadInbox();
-  }, [loadInbox]);
 
   const toggleCollapsed = useCallback(() => {
     setCollapsed((prev) => {
@@ -159,7 +119,7 @@ export default function WorkspaceLayout() {
 
   useEffect(() => {
     setActiveViewTab('chat');
-  }, [activeSessionId, activeModule]);
+  }, [activeSessionId]);
 
   const guardAction = (fn: () => void) => {
     if (!accessToken) {
@@ -193,12 +153,7 @@ export default function WorkspaceLayout() {
   const shortUserName = (liveUserName || t('common.notLoggedIn')).split('·')[0].trim();
   const displayTenantName = liveTenantName;
   const avatarInitial = shortUserName.slice(0, 1) || 'U';
-  const isHeroBlank = activeModule === 'projects' && !activeSession;
-
-  const moduleLabelMap: Record<Exclude<WorkspaceModule, 'projects'>, string> = {
-    assistant: t('workspace.assistant'),
-    scheduler: t('workspace.scheduler'),
-  };
+  const isHeroBlank = !activeSession;
 
   const [inputVal, setInputVal] = useState('');
   const isStreaming = useChatStore((state) => state.isStreaming);
@@ -409,38 +364,6 @@ export default function WorkspaceLayout() {
               }))}
             />
 
-            <Menu
-              mode="inline"
-              inlineCollapsed={collapsed}
-              selectedKeys={activeModule === 'projects' ? [] : [activeModule]}
-              onClick={({ key }) => guardAction(() => {
-                setActiveModule(key as WorkspaceModule);
-                closeMobileSidebar();
-              })}
-              style={{ borderInlineEnd: 'none' }}
-              items={[
-                {
-                  key: 'assistant',
-                  icon: <WechatOutlined />,
-                  label: (
-                    <Flex align="center" justify="space-between">
-                      <span>{t('workspace.assistant')}</span>
-                      {!collapsed && (
-                        <Tag color="success" variant="filled" style={{ marginInlineEnd: 0, fontSize: 11 }}>
-                          {t('workspace.wechatBadge')}
-                        </Tag>
-                      )}
-                    </Flex>
-                  ),
-                },
-                {
-                  key: 'scheduler',
-                  icon: <ClockCircleOutlined />,
-                  label: t('workspace.scheduler'),
-                },
-              ]}
-            />
-
             {/* Session history */}
             {!collapsed && accessToken && (
               <div className="dsh-sidebar-history">
@@ -486,7 +409,7 @@ export default function WorkspaceLayout() {
                   <Menu
                     mode="inline"
                     className="dsh-session-list"
-                    selectedKeys={activeModule === 'projects' && activeSessionId ? [activeSessionId] : []}
+                    selectedKeys={activeSessionId ? [activeSessionId] : []}
                     items={sessionMenuItems}
                     onClick={({ key }) => openSession(key)}
                   />
@@ -565,14 +488,6 @@ export default function WorkspaceLayout() {
                         <span>{t('settingsModal.title')}</span>
                       </button>
 
-                      <button
-                        type="button"
-                        className="dsh-account-pop-item"
-                        onClick={() => openSettingsAt('client')}
-                      >
-                        <DownloadOutlined className="dsh-account-pop-icon" />
-                        <span>{t('common.downloadClient')}</span>
-                      </button>
                     </div>
 
                     <div className="dsh-account-pop-divider" />
@@ -646,187 +561,22 @@ export default function WorkspaceLayout() {
           <header
             style={{
               flexShrink: 0,
-              padding: isHeroBlank ? '10px 20px 6px' : activeModule === 'projects' ? '10px 24px 0' : '10px 24px',
+              padding: isHeroBlank ? '10px 20px 6px' : '10px 24px 0',
               borderBottom: isHeroBlank ? 'none' : '0.5px solid var(--ant-color-border)',
               background: 'var(--ant-color-bg-container)',
             }}
           >
             <Flex align="center" justify="space-between" gap={12} style={{ minHeight: 30 }}>
               <div style={{ minWidth: 0 }}>
-                {activeModule === 'projects' && activeSession ? (
+                {activeSession ? (
                   <Typography.Text strong ellipsis>{L(locale, activeSession.title)}</Typography.Text>
-                ) : activeModule !== 'projects' ? (
-                  <Breadcrumb
-                    items={[
-                      { title: t('app.name') },
-                      { title: moduleLabelMap[activeModule] },
-                    ]}
-                  />
                 ) : (
                   <span />
                 )}
               </div>
-
-              <Space size={4} style={{ flexShrink: 0 }}>
-                <Popover
-                  open={inboxOpen}
-                  onOpenChange={(open) => {
-                    setInboxOpen(open);
-                    if (open) loadInbox();
-                  }}
-                  trigger="click"
-                  placement="bottomRight"
-                  title={
-                    <Flex align="center" justify="space-between" gap={8}>
-                      <span>{t('workspace.eventInbox')}</span>
-                      <Space size={4}>
-                        <Button
-                          type="text"
-                          size="small"
-                          icon={<ThunderboltOutlined />}
-                          loading={inboxLoading}
-                          onClick={() => {
-                            if (!accessToken) return;
-                            setInboxLoading(true);
-                            void hubApi
-                              .simulateEvent(accessToken, {}, tenantId)
-                              .then(() => {
-                                void message.success(t('workspace.inboxSimulatedToast'));
-                                loadInbox();
-                                setTimeout(() => {
-                                  loadInbox();
-                                  void refreshSessionsAndDossiers();
-                                }, 4000);
-                              })
-                              .catch((err: unknown) =>
-                                message.error(err instanceof Error ? err.message : t('common.actionFailed')),
-                              )
-                              .finally(() => setInboxLoading(false));
-                          }}
-                        >
-                          {t('workspace.inboxSimulateBtn')}
-                        </Button>
-                        <Button
-                          type="text"
-                          size="small"
-                          aria-label={t('common.refresh')}
-                          icon={<ReloadOutlined spin={inboxLoading} />}
-                          onClick={loadInbox}
-                        />
-                      </Space>
-                    </Flex>
-                  }
-                  content={
-                    <div style={{ width: 340, maxHeight: 380, overflowY: 'auto', padding: '4px 0' }}>
-                      {inboxItems.length === 0 ? (
-                        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('common.emptyData')} />
-                      ) : (
-                        <Flex vertical gap={8}>
-                          {inboxItems.map((ev) => {
-                            const sevColor =
-                              ev.severity === 'critical'
-                                ? 'error'
-                                : ev.severity === 'warning'
-                                  ? 'warning'
-                                  : 'processing';
-                            return (
-                              <div
-                                key={ev.id}
-                                style={{
-                                  padding: '8px 10px',
-                                  borderRadius: 8,
-                                  border: '0.5px solid var(--ant-color-border)',
-                                  background: 'var(--ant-color-fill-quaternary)',
-                                }}
-                              >
-                                <Flex align="center" justify="space-between" gap={6}>
-                                  <Space size={4} wrap>
-                                    <Tag color={sevColor} style={{ marginInlineEnd: 0, fontSize: 11 }}>
-                                      {ev.severity === 'critical'
-                                        ? t('admin.events.severityCritical')
-                                        : ev.severity === 'warning'
-                                          ? t('admin.events.severityWarning')
-                                          : t('admin.events.severityInfo')}
-                                    </Tag>
-                                    <Typography.Text strong style={{ fontSize: 12.5 }}>
-                                      {ev.entity_name || ev.source_code}
-                                    </Typography.Text>
-                                  </Space>
-                                  <Typography.Text type="secondary" className="tabular-nums" style={{ fontSize: 11 }}>
-                                    {ev.occurred_at}
-                                  </Typography.Text>
-                                </Flex>
-                                <Typography.Paragraph
-                                  style={{ fontSize: 12.5, margin: '6px 0 6px' }}
-                                  ellipsis={{ rows: 2, tooltip: ev.summary }}
-                                >
-                                  {ev.summary}
-                                </Typography.Paragraph>
-                                <Flex align="center" justify="space-between">
-                                  <Tag style={{ marginInlineEnd: 0, fontSize: 11 }}>
-                                    {ev.status === 'triaging'
-                                      ? t('workspace.inboxTriaging')
-                                      : ev.status === 'triaged'
-                                        ? t('workspace.inboxTriaged')
-                                        : ev.status === 'coalesced'
-                                          ? t('workspace.inboxCoalesced')
-                                          : ev.status}
-                                  </Tag>
-                                  {ev.triage_session_id && (
-                                    <Button
-                                      type="link"
-                                      size="small"
-                                      icon={<MessageOutlined />}
-                                      style={{ padding: 0, height: 'auto', fontSize: 12 }}
-                                      onClick={() => {
-                                        const sid = ev.triage_session_id!;
-                                        setInboxOpen(false);
-                                        void refreshSessionsAndDossiers().then(() => selectSession(sid));
-                                      }}
-                                    >
-                                      {t('workspace.inboxViewTriage')}
-                                    </Button>
-                                  )}
-                                </Flex>
-                              </div>
-                            );
-                          })}
-                        </Flex>
-                      )}
-                    </div>
-                  }
-                >
-                  <Badge count={inboxItems.length} size="small" overflowCount={99} offset={[-3, 3]}>
-                    <Button
-                      type="text"
-                      size="small"
-                      shape="circle"
-                      aria-label={t('workspace.eventInbox')}
-                      icon={<BellOutlined />}
-                    />
-                  </Badge>
-                </Popover>
-
-                <Tooltip title={pcBridgeOnline ? t('workspace.pcReady') : t('workspace.pcPaused')}>
-                  <Button
-                    type="text"
-                    size="small"
-                    shape="circle"
-                    aria-label={t('workspace.pcReady')}
-                    onClick={togglePcBridge}
-                    icon={
-                      <DesktopOutlined
-                        style={{
-                          color: pcBridgeOnline ? 'var(--ant-color-success)' : 'var(--ant-color-text-tertiary)',
-                        }}
-                      />
-                    }
-                  />
-                </Tooltip>
-              </Space>
             </Flex>
 
-            {activeModule === 'projects' && activeSession && (
+            {activeSession && (
               <Tabs
                 size="small"
                 activeKey={activeViewTab}
@@ -856,14 +606,12 @@ export default function WorkspaceLayout() {
               flex: 1,
               minHeight: 0,
               outline: 'none',
-              overflowY: activeModule === 'projects' ? 'hidden' : 'auto',
+              overflowY: 'hidden',
               display: 'flex',
               flexDirection: 'column',
             }}
           >
-            {activeModule === 'assistant' && <AssistantModule />}
-            {activeModule === 'scheduler' && <SchedulerModule />}
-            {activeModule === 'projects' && <ChatStage activeViewTab={activeViewTab} inputVal={inputVal} setInputVal={setInputVal} />}
+            <ChatStage activeViewTab={activeViewTab} inputVal={inputVal} setInputVal={setInputVal} />
           </main>
         </div>
 

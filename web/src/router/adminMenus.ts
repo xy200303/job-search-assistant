@@ -25,8 +25,6 @@ export type AdminIconKey =
 export type AdminPageKey =
   | 'dashboard'
   | 'agentModels'
-  | 'agentDevices'
-  | 'agentConnectors'
   | 'billingUsage'
   | 'billingLedger'
   | 'sysOrgs'
@@ -70,21 +68,6 @@ export const ADMIN_MENU_TREE: readonly AdminRouteNode[] = [
         icon: 'cloud-server',
         requiredPerm: 'tenant.ai.model.list',
         pageKey: 'agentModels',
-      },
-      {
-        path: '/admin/agent/devices',
-        i18nKey: 'admin.menu.agentDevices',
-        icon: 'desktop',
-        requiredPerm: 'tenant.device.list',
-        pageKey: 'agentDevices',
-        tenantOnly: true,
-      },
-      {
-        path: '/admin/agent/connectors',
-        i18nKey: 'admin.menu.agentConnectors',
-        icon: 'cluster',
-        requiredPerm: 'tenant.connector.list',
-        pageKey: 'agentConnectors',
       },
     ],
   },

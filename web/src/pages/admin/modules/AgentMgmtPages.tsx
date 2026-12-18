@@ -1376,7 +1376,6 @@ export function AgentConnectorsPage() {
   const accessToken = useAuthStore((s) => s.accessToken);
   const tenantId = useAuthStore((s) => s.tenantId);
   const selectSession = useChatStore((s) => s.selectSession);
-  const setActiveModule = useChatStore((s) => s.setActiveModule);
   const { tab, setTab } = useUrlTableState('registry');
 
   const [connectors, setConnectors] = useState<McpConnectorItem[]>([]);
@@ -2145,7 +2144,6 @@ export function AgentConnectorsPage() {
                       type="link"
                       icon={<MessageOutlined />}
                       onClick={() => {
-                        setActiveModule('projects');
                         selectSession(row.triageSessionId ?? null);
                         void navigate('/');
                       }}
@@ -2632,7 +2630,6 @@ export function AgentConnectorsPage() {
                 onClick={() => {
                   const sid = inspectLog.triageSessionId ?? null;
                   setInspectLog(null);
-                  setActiveModule('projects');
                   selectSession(sid);
                   void navigate('/');
                 }}

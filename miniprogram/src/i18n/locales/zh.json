@@ -88,7 +88,7 @@
     "assistant": "助理",
     "connectors": "连接器",
     "scheduler": "定时任务",
-    "dossier": "卷宗库",
+    "dossier": "文件库",
     "settings": "设置",
     "groups": "分组"
   },
@@ -155,7 +155,7 @@
     "nextRun": "下次执行"
   },
   "dossier": {
-    "title": "卷宗库",
+    "title": "文件库",
     "allTypes": "全部",
     "previewBtn": "预览",
     "forwardWechat": "转发微信"

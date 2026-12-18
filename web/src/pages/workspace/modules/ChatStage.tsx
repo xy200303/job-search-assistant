@@ -13,7 +13,6 @@ import {
   DislikeOutlined,
   DownOutlined,
   FileTextOutlined,
-  FolderOpenOutlined,
   FundProjectionScreenOutlined,
   LikeFilled,
   LikeOutlined,
@@ -56,12 +55,10 @@ import { hubApi } from '@/api/hubApi';
 import { AetherLogo } from '@/components/common/AetherLogo';
 import { ArtifactFileList } from '@/components/common/ArtifactFileList';
 import { ComposerActionQueue } from '@/components/common/ComposerActionQueue';
-import { RemoteDirPickerModal } from '@/components/common/RemoteDirPickerModal';
 import type { SupportedLocale } from '@/i18n';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useChatStore } from '@/stores/useChatStore';
 import {
-  type BoundLocalDir,
   type DeliverableRef,
   L,
   type ProcessEntry,
@@ -550,10 +547,6 @@ export function ChatStage({ activeViewTab, inputVal, setInputVal }: ChatStagePro
   const setSelectedModel = useChatStore((s) => s.setSelectedModel);
   const permMode = useChatStore((s) => s.permMode);
   const setPermMode = useChatStore((s) => s.setPermMode);
-  const pcBridgeOnline = useChatStore((s) => s.pcBridgeOnline);
-  const draftLocalDir = useChatStore((s) => s.draftLocalDir);
-  const setDraftLocalDir = useChatStore((s) => s.setDraftLocalDir);
-  const bindSessionLocalDir = useChatStore((s) => s.bindSessionLocalDir);
   const isStreaming = useChatStore((s) => s.isStreaming);
   const sendInteractivePrompt = useChatStore((s) => s.sendInteractivePrompt);
   const stopStreaming = useChatStore((s) => s.stopStreaming);
@@ -564,7 +557,6 @@ export function ChatStage({ activeViewTab, inputVal, setInputVal }: ChatStagePro
   const openFilePreview = useChatStore((s) => s.openFilePreview);
 
   const [attachments, setAttachments] = useState<AttachedItem[]>([]);
-  const [dirPickerOpen, setDirPickerOpen] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSec, setRecordingSec] = useState(0);
   const [copiedTurnId, setCopiedTurnId] = useState<string | null>(null);
@@ -689,27 +681,6 @@ export function ChatStage({ activeViewTab, inputVal, setInputVal }: ChatStagePro
   };
 
   const currentSession = accessToken ? sessions.find((s) => s.id === activeSessionId) ?? null : null;
-  const activeBoundDir: BoundLocalDir | null = currentSession
-    ? currentSession.boundLocalDir ?? null
-    : draftLocalDir;
-
-  const handleDirSelected = (dir: BoundLocalDir) => {
-    if (currentSession) {
-      bindSessionLocalDir(currentSession.id, dir);
-    } else {
-      setDraftLocalDir(dir);
-    }
-    setDirPickerOpen(false);
-    void message.success(`${t('workspace.dirBoundSuccess')}: ${dir.path}`);
-  };
-
-  const handleClearBoundDir = () => {
-    if (currentSession) {
-      bindSessionLocalDir(currentSession.id, null);
-    } else {
-      setDraftLocalDir(null);
-    }
-  };
 
   const handleCopyText = (turnId: string, text: string) => {
     void navigator.clipboard?.writeText(text);
@@ -1015,10 +986,8 @@ export function ChatStage({ activeViewTab, inputVal, setInputVal }: ChatStagePro
     return Array.from(byPath.values());
   }, [currentSession]);
 
-  // Clean single-tier composer (Fig. 2): [+] (Upload to Sandbox / Link Local Dir) + [Perm] ... [Model] [Send]
   const renderSender = () => {
-    const linkDirDisabled = !pcBridgeOnline;
-    const hasHeaderContent = attachments.length > 0 || Boolean(activeBoundDir);
+    const hasHeaderContent = attachments.length > 0;
     const hasUploadingAttachment = attachments.some((a) => a.uploading);
 
     return (
@@ -1064,34 +1033,6 @@ export function ChatStage({ activeViewTab, inputVal, setInputVal }: ChatStagePro
                 styles={{ content: { padding: '8px 12px' } }}
               >
                 <Flex vertical gap={8}>
-                  {activeBoundDir && (
-                    <Flex align="center" gap={6} wrap>
-                      <Tag
-                        icon={<DesktopOutlined />}
-                        color="processing"
-                        closable
-                        onClose={(e) => {
-                          e.stopPropagation();
-                          handleClearBoundDir();
-                        }}
-                        style={{
-                          marginInlineEnd: 0,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4,
-                          cursor: pcBridgeOnline ? 'pointer' : 'default',
-                        }}
-                        onClick={() => {
-                          if (pcBridgeOnline) setDirPickerOpen(true);
-                        }}
-                      >
-                        <span>
-                          {L(locale, activeBoundDir.deviceName).split('(')[0].trim()} · {activeBoundDir.path}
-                        </span>
-                      </Tag>
-                    </Flex>
-                  )}
-
                   {attachments.length > 0 && (
                     <FileCard.List
                       size="small"
@@ -1145,28 +1086,6 @@ export function ChatStage({ activeViewTab, inputVal, setInputVal }: ChatStagePro
                               return;
                             }
                             fileInputRef.current?.click();
-                          },
-                        },
-                        {
-                          key: 'link_local_dir',
-                          icon: <FolderOpenOutlined />,
-                          disabled: linkDirDisabled,
-                          label: (
-                            <Flex align="center" justify="space-between" gap={16} style={{ minWidth: 168 }}>
-                              <span>{t('workspace.linkLocalDir')}</span>
-                              {!pcBridgeOnline && (
-                                <Typography.Text type="secondary" style={{ fontSize: 11.5 }}>
-                                  {t('workspace.pcOfflineBadge')}
-                                </Typography.Text>
-                              )}
-                            </Flex>
-                          ),
-                          onClick: () => {
-                            if (!accessToken) {
-                              openLoginModal();
-                              return;
-                            }
-                            setDirPickerOpen(true);
                           },
                         },
                       ],
@@ -1382,12 +1301,6 @@ export function ChatStage({ activeViewTab, inputVal, setInputVal }: ChatStagePro
           </div>
         </div>
 
-        <RemoteDirPickerModal
-          open={dirPickerOpen}
-          initialPath={activeBoundDir?.path}
-          onCancel={() => setDirPickerOpen(false)}
-          onSelect={handleDirSelected}
-        />
       </div>
     );
   }
@@ -1857,12 +1770,6 @@ export function ChatStage({ activeViewTab, inputVal, setInputVal }: ChatStagePro
         </div>
       </div>
 
-      <RemoteDirPickerModal
-        open={dirPickerOpen}
-        initialPath={activeBoundDir?.path}
-        onCancel={() => setDirPickerOpen(false)}
-        onSelect={handleDirSelected}
-      />
     </div>
   );
 }

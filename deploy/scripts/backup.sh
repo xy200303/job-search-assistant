@@ -1,20 +1,24 @@
 #!/usr/bin/env sh
-# 一键备份 PostgreSQL 数据库与卷宗库本地文件（私有化升级前必跑）
 set -eu
+umask 077
 
-BACKUP_ROOT="${BACKUP_ROOT:-./backups}"
-TS="$(date +%Y%m%d_%H%M%S)"
-DEST="${BACKUP_ROOT}/${TS}"
-mkdir -p "${DEST}"
-
-echo "[1/3] Dumping PostgreSQL database..."
-pg_dump "${POSTGRES_DSN:?POSTGRES_DSN is required}" -Fc -f "${DEST}/db.dump"
-
-if [ -n "${STORAGE_LOCAL_DIR:-}" ] && [ -d "${STORAGE_LOCAL_DIR}" ]; then
-  echo "[2/3] Archiving dossier & attachment files..."
-  tar -czf "${DEST}/storage.tar.gz" -C "${STORAGE_LOCAL_DIR}" .
+database=${DATABASE_DSN:-${POSTGRES_DSN:-}}
+storage=${UPLOAD_LOCAL_DIR:-${STORAGE_LOCAL_DIR:-}}
+: "${database:?DATABASE_DSN is required}"
+if [ -n "$storage" ] && [ ! -d "$storage" ]; then
+  echo "Upload directory is inaccessible" >&2
+  exit 1
 fi
 
-echo "[3/3] Generating SHA256 checksums..."
-(cd "${DEST}" && sha256sum * > SHA256SUMS)
-echo "Backup completed: ${DEST}"
+root=${BACKUP_ROOT:-./backups}
+destination="$root/$(date +%Y%m%d_%H%M%S)"
+mkdir -p "$root"
+mkdir "$destination"
+pg_dump --dbname="$database" -Fc -f "$destination/db.dump"
+if [ -n "$storage" ]; then
+  tar -czf "$destination/storage.tar.gz" -C "$storage" .
+else
+  echo "No UPLOAD_LOCAL_DIR set. Database only." >&2
+fi
+(cd "$destination" && sha256sum * > SHA256SUMS)
+echo "Backup completed: $destination"

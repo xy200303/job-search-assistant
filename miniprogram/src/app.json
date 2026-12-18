@@ -4,9 +4,6 @@
     "pages/atlas/index",
     "pages/resumes/index",
     "pages/login/index",
-    "pages/assistant/index",
-    "pages/connectors/index",
-    "pages/scheduler/index",
     "pages/settings/index"
   ],
   "window": {

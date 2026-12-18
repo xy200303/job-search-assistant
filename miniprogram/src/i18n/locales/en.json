@@ -88,7 +88,7 @@
     "assistant": "Assistant",
     "connectors": "Connectors",
     "scheduler": "Scheduled Tasks",
-    "dossier": "Dossier Library",
+    "dossier": "File library",
     "settings": "Settings",
     "groups": "Groups"
   },
@@ -155,7 +155,7 @@
     "nextRun": "Next run"
   },
   "dossier": {
-    "title": "Dossier Library",
+    "title": "File library",
     "allTypes": "All",
     "previewBtn": "Preview",
     "forwardWechat": "Forward"

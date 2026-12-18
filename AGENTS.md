@@ -16,10 +16,10 @@
 | 部分 | 约束 |
 |---|---|
 | 后端 | Go 1.26、Gin、GORM、Goose、PostgreSQL、Redis、CloudWeGo Eino，沿用现有版本和依赖 |
-| Web | React、Vite、TypeScript、Ant Design 6、Ant Design X、ECharts、Zustand，沿用 `web/package.json` 锁定版本 |
+| Web | React、Vite、TypeScript、Ant Design 6、Ant Design X、ECharts、AntV G6、Zustand，沿用 `web/package.json` 锁定版本 |
 | 小程序 | 原生微信小程序 TypeScript、Skyline、glass-easel、TDesign，沿用 `miniprogram/package.json` |
 | 分析服务 | Python 3.11 以上，独立在 `analytics/` 管理依赖，使用 pandas、openpyxl、scikit-learn、pypdf、python-docx |
-| 数据库 | 沿用 PostgreSQL 和 Goose 迁移，当前本地 PostgreSQL 端口为 5432 |
+| 数据库 | PostgreSQL 和 Goose 管理业务表，本地端口 5432。Neo4j 仅保存版本化公共图，图查询和自研算法分开 |
 | 模型 | 复用现有模型网关和 Agent 运行骨架，不引入第二套 Agent 框架 |
 
 禁止引入 shadcn、Radix、uni-app、Taro、antd-mini 等替换现有前端栈的框架。新增依赖前先看现有锁文件和构建方式。
@@ -31,7 +31,6 @@ backend/                 Go 接口服务
 web/                     React 学生端和管理端
 miniprogram/             原生微信小程序
 analytics/               Python 数据流水线和简历解析服务
-skills/                  版本化简历技能包，供求职助手加载
 data/raw/                原始数据和上传文件，不提交 Git
 data/processed/          构建产物，不提交 Git
 contracts/               API 和跨端契约
@@ -62,7 +61,7 @@ desktop/, app/           原工程基线，当前阶段只读
 
 - 双端共用后端会话。授权后才可调用模型，不用关键词、固定话术或延时模拟。会话、任务和确认档案分离，禁止静默写入长期事实。实施范围见 docs/02-实施清单.md。
 
-- 首期技能包放在 `skills/resume/`，包括简历解析、简历诊断、简历润色与改写。每个包含 `SKILL.md`、输出结构和检查标准；模型不能修改技能包。
+- 现阶段简历由 Go 原生工具读写。将来接入版本化简历技能包时使用 `skills/resume/`，包括简历解析、简历诊断、简历润色与改写。每个包含 `SKILL.md`、输出结构和检查标准；模型不能修改技能包。
 - 求职助手只挂载后端提供的工具：读取本人简历和已确认证据、读取匹配结果、查询职业和已发布岗位、提交建议草稿。不得暴露命令行、数据库、文件系统、外部连接器、桌面工具或任意网络。
 - 工具从登录会话取得租户和用户身份。模型传入的用户编号、岗位编号和简历编号都要重新校验归属。
 - 模型不能直接覆盖简历。建议先保存为草稿，学生确认后由后端生成新版本。无法在已确认简历中找到的引用要拒绝；新增事实单独标注，等待学生确认。
@@ -88,7 +87,7 @@ desktop/, app/           原工程基线，当前阶段只读
 ## 8. 工程与提交
 
 - 每次完成一轮修改后，默认执行相应检查、提交本轮改动、推送并部署到生产环境，随后核对线上版本和服务健康状态。用户另有要求时以当次要求为准。分别说明 Web、后端部署和微信小程序发布结果。
-- 提交前按改动范围运行检查：后端 `go test ./...`、`go vet ./...`、`go build ./cmd/server`；Web `npm run typecheck`、`npm run lint`、`npm run build`、`npm run check:i18n`；小程序 `npm run check:i18n`、`npm run test`、`npm run lint`、`npm run typecheck`；分析服务运行其测试。
+- 提交前按改动范围运行检查。后端执行 `go test ./...`、`go vet ./...`、`go build -o ./bin/ ./cmd/server`。Web 执行 `npm run typecheck`、`npm run lint`、`npm run build`、`npm run check:i18n`。小程序执行 `npm run check:i18n`、`npm run test`、`npm run lint`、`npm run typecheck`。分析服务运行其测试。
 - 不在代码中硬编码密钥、学生真实简历和本机绝对路径。测试使用脱敏样例。
 - 数据库迁移只能向前追加，禁止修改已发布迁移，除非在开发环境明确重建并记录原因。
 - 后端错误返回 `{ code, err_key, params, message }`，前端按 `err_key` 本地化。

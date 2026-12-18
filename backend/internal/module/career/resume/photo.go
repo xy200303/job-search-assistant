@@ -1,4 +1,4 @@
-package career
+package resume
 
 import (
 	"bytes"
@@ -123,8 +123,8 @@ func applyPortraitAdvice(photo *image.RGBA, advice string) error {
 	return nil
 }
 
-func (handler *ResumeHandler) EnhancePhoto(request *gin.Context) {
-	tenant, user, ok := handler.actor(request)
+func (handler *Handler) EnhancePhoto(request *gin.Context) {
+	tenant, user, ok := handler.Actor(request)
 	if !ok {
 		return
 	}

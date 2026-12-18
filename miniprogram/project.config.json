@@ -1,5 +1,5 @@
 {
-  "description": "以太物业业务中枢智能体微信小程序",
+  "description": "求职智能助手微信小程序",
   "miniprogramRoot": "src/",
   "compileType": "miniprogram",
   "setting": {
@@ -19,5 +19,5 @@
   },
   "libVersion": "3.7.0",
   "appid": "wx0000000000aether",
-  "projectname": "aether-pm-hub-miniprogram"
+  "projectname": "job-search-assistant-miniprogram"
 }

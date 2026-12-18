@@ -3,7 +3,7 @@ import { type ConnectorProbeResultDTO, hubApi } from '@/api/hubApi';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type {
   AskQuestionItem,
-  BoundLocalDir,
+
   DeliverableRef,
   DemoProject,
   DossierItem,
@@ -20,7 +20,6 @@ import type {
   UserBoundCredential,
 } from '@/types/domain';
 
-export type WorkspaceModule = 'projects' | 'assistant' | 'scheduler';
 export type PermMode = 'workspace_edit' | 'confirm' | 'readonly';
 export const DEFAULT_PROJECT_ID = '__default__';
 const ACTIVE_SESSION_STORAGE_KEY = 'aether.active_session_id';
@@ -56,13 +55,10 @@ const DEFAULT_PROJECT: DemoProject = {
 };
 
 interface ChatState {
-  activeModule: WorkspaceModule;
   selectedProjectId: string;
   selectedModel: string;
   availableModels: Array<{ modelCode: string; displayName: string; isDefault: boolean }>;
   permMode: PermMode;
-  pcBridgeOnline: boolean;
-  draftLocalDir: BoundLocalDir | null;
   projects: DemoProject[];
   sessions: RichSession[];
   activeSessionId: string | null;
@@ -82,13 +78,9 @@ interface ChatState {
   hydrateFromBackend: (accessToken: string, tenantId?: string) => Promise<void>;
   refreshAvailableModels: () => Promise<void>;
   resetWorkspaceData: () => void;
-  setActiveModule: (mod: WorkspaceModule) => void;
   setSelectedProjectId: (id: string) => void;
   setSelectedModel: (model: string) => void;
   setPermMode: (mode: PermMode) => void;
-  togglePcBridge: () => void;
-  setDraftLocalDir: (dir: BoundLocalDir | null) => void;
-  bindSessionLocalDir: (sessionId: string, dir: BoundLocalDir | null) => void;
   selectSession: (id: string | null) => void;
   togglePinSession: (id: string) => void;
   deleteSession: (id: string) => void;
@@ -423,13 +415,10 @@ export const useChatStore = create<ChatState>((set, get) => {
   };
 
   return {
-    activeModule: 'projects',
     selectedProjectId: DEFAULT_PROJECT_ID,
     selectedModel: '',
     availableModels: [],
     permMode: 'workspace_edit',
-    pcBridgeOnline: false,
-    draftLocalDir: null,
     projects: [DEFAULT_PROJECT],
     sessions: [],
     activeSessionId: null,
@@ -467,7 +456,6 @@ export const useChatStore = create<ChatState>((set, get) => {
         connectors: [],
         previewDossierId: null,
         previewTarget: null,
-        pcBridgeOnline: false,
         isStreaming: false,
         streamingBlocks: [],
         streamingDeliverables: [],
@@ -499,14 +487,13 @@ export const useChatStore = create<ChatState>((set, get) => {
     hydrateFromBackend: async (accessToken, tenantId) => {
       if (!accessToken) return;
       try {
-        const [rawProjRows, rawSessRows, rawConnRows, rawDosRows, rawModelRows, rawDevRows] =
+        const [rawProjRows, rawSessRows, rawConnRows, rawDosRows, rawModelRows] =
           await Promise.all([
             hubApi.listProjects(accessToken, tenantId).catch(() => []),
             hubApi.listSessions(accessToken, tenantId),
             hubApi.listConnectors(accessToken, tenantId).catch(() => []),
             hubApi.listDossiers(accessToken, tenantId).catch(() => []),
             hubApi.listWorkspaceModels(accessToken, tenantId).catch(() => []),
-            hubApi.listWorkspaceDevices(accessToken, tenantId).catch(() => []),
           ]);
 
         const projRows = Array.isArray(rawProjRows) ? rawProjRows : [];
@@ -514,7 +501,6 @@ export const useChatStore = create<ChatState>((set, get) => {
         const connRows = Array.isArray(rawConnRows) ? rawConnRows : [];
         const dosRows = Array.isArray(rawDosRows) ? rawDosRows : [];
         const modelRows = Array.isArray(rawModelRows) ? rawModelRows : [];
-        const devRows = Array.isArray(rawDevRows) ? rawDevRows : [];
 
         const mappedProjects: DemoProject[] = projRows.map((p) => ({
           id: p.id,
@@ -600,7 +586,6 @@ export const useChatStore = create<ChatState>((set, get) => {
           updatedAt: sr.updated_at,
           pinned: sr.pinned,
           sourceKind: sr.source_kind,
-          boundLocalDir: sr.bound_local_dir ?? undefined,
           pendingQueue: Array.isArray(sr.pending_queue)
             ? (sr.pending_queue as RichSession['pendingQueue'])
             : undefined,
@@ -772,33 +757,16 @@ export const useChatStore = create<ChatState>((set, get) => {
           selectedModel: defaultModel,
           connectors: mappedConnectors,
           dossiers: mappedDossiers,
-          pcBridgeOnline: devRows.some((d) => d.status === 'online'),
         });
       } catch (err) {
         console.error('[useChatStore.hydrateFromBackend]', err);
       }
     },
 
-    setActiveModule: (activeModule) => set({ activeModule }),
     setSelectedProjectId: (selectedProjectId) => set({ selectedProjectId }),
     setSelectedModel: (selectedModel) => set({ selectedModel }),
     setPermMode: (permMode) => set({ permMode }),
-    togglePcBridge: () => set((s) => ({ pcBridgeOnline: !s.pcBridgeOnline })),
-    setDraftLocalDir: (draftLocalDir) => set({ draftLocalDir }),
 
-    bindSessionLocalDir: (sessionId, dir) => {
-      set((s) => ({
-        sessions: s.sessions.map((sess) =>
-          sess.id === sessionId ? { ...sess, boundLocalDir: dir ?? undefined } : sess,
-        ),
-      }));
-      const { accessToken, tenantId } = useAuthStore.getState();
-      if (accessToken) {
-        void hubApi
-          .patchSession(accessToken, sessionId, { update_bound: true, bound_local_dir: dir }, tenantId)
-          .catch(() => undefined);
-      }
-    },
 
     openNewGroupModal: () => set({ groupModalOpen: true, editingGroupId: null }),
     openEditGroupModal: (editingGroupId) => set({ groupModalOpen: true, editingGroupId }),
@@ -817,8 +785,6 @@ export const useChatStore = create<ChatState>((set, get) => {
             : DEFAULT_PROJECT_ID;
         return {
           activeSessionId,
-          activeModule: 'projects',
-          draftLocalDir: activeSessionId === null ? s.draftLocalDir : null,
           selectedProjectId: matched ? matched.projectId : fallbackProj,
         };
       });
@@ -874,7 +840,6 @@ export const useChatStore = create<ChatState>((set, get) => {
             projects: [DEFAULT_PROJECT, created, ...s.projects.filter((p) => !p.isDefault)],
             selectedProjectId: created.id,
             activeSessionId: null,
-            activeModule: 'projects',
           }));
         })
         .catch(() => undefined);
@@ -1256,9 +1221,6 @@ export const useChatStore = create<ChatState>((set, get) => {
       const currentSessId = get().activeSessionId;
       const tempSessId = currentSessId ?? `sess_${Date.now()}`;
       const userTurnId = `u_${Date.now()}`;
-      const activeBoundDir = currentSessId
-        ? get().sessions.find((it) => it.id === currentSessId)?.boundLocalDir
-        : get().draftLocalDir ?? undefined;
       const rawProj = get().selectedProjectId;
       const targetProjectId =
         !rawProj || rawProj === 'all' || !get().projects.some((p) => p.id === rawProj)
@@ -1277,7 +1239,6 @@ export const useChatStore = create<ChatState>((set, get) => {
         };
         if (existingSession) {
           return {
-            activeModule: 'projects',
             activeSessionId: tempSessId,
             isStreaming: true,
             streamingBlocks: [],
@@ -1294,13 +1255,10 @@ export const useChatStore = create<ChatState>((set, get) => {
           title: { zh: titleSeed.slice(0, 24), en: titleSeed.slice(0, 28) },
           updatedAt: '刚刚',
           sourceKind: 'chat',
-          boundLocalDir: activeBoundDir,
           turns: [userTurn],
         };
         return {
-          activeModule: 'projects',
           activeSessionId: tempSessId,
-          draftLocalDir: null,
           isStreaming: true,
           streamingBlocks: [],
           streamingDeliverables: [],
@@ -1350,7 +1308,6 @@ export const useChatStore = create<ChatState>((set, get) => {
             input: trimmed,
             locale,
             perm_mode: get().permMode,
-            bound_local_dir: activeBoundDir ?? null,
             attachments: attList.map((a) => ({
               file_id: a.fileId,
               path: a.path,

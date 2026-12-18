@@ -1,4 +1,4 @@
-package career
+package resume
 
 import (
 	"strconv"
@@ -11,14 +11,14 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-type ResumeHandler struct {
+type Handler struct {
 	Advise  PhotoAdvisor
 	Files   fc.Service
 	Access  *middleware.Access
 	Service rc.Resumes
 }
 
-func (h *ResumeHandler) actor(c *gin.Context) (string, string, bool) {
+func (h *Handler) Actor(c *gin.Context) (string, string, bool) {
 	tenant, err := h.Access.TenantID(c)
 	if err != nil {
 		response.Fail(c, err)
@@ -32,8 +32,8 @@ func (h *ResumeHandler) actor(c *gin.Context) (string, string, bool) {
 	c.Header("Cache-Control", "private, no-store")
 	return tenant, p.UserID, true
 }
-func (h *ResumeHandler) List(c *gin.Context) {
-	tenant, user, ok := h.actor(c)
+func (h *Handler) List(c *gin.Context) {
+	tenant, user, ok := h.Actor(c)
 	if !ok {
 		return
 	}
@@ -49,8 +49,8 @@ func (h *ResumeHandler) List(c *gin.Context) {
 	}
 	response.OK(c, list)
 }
-func (h *ResumeHandler) Get(c *gin.Context) {
-	tenant, user, ok := h.actor(c)
+func (h *Handler) Get(c *gin.Context) {
+	tenant, user, ok := h.Actor(c)
 	if !ok {
 		return
 	}
@@ -69,8 +69,8 @@ func (h *ResumeHandler) Get(c *gin.Context) {
 	}
 	response.OK(c, item)
 }
-func (h *ResumeHandler) Save(c *gin.Context) {
-	tenant, user, ok := h.actor(c)
+func (h *Handler) Save(c *gin.Context) {
+	tenant, user, ok := h.Actor(c)
 	if !ok {
 		return
 	}

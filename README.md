@@ -1,6 +1,6 @@
 # 求职智能助手
 
-基于物业智能体 cc1e834。Web 和微信小程序使用同一套工作台、权限和会话服务。管理端使用原版角色、模型、连接器、用量和审计管理。求职能力在原版工具中心注册，所有交互经 `POST /api/v1/responses` 进入 Eino Agent。普通回复直接流式返回文本。
+Web 和微信小程序共用权限、简历和会话服务。管理端保留角色、模型、用量和审计管理。对话通过 `POST /api/v1/responses` 流式返回，简历和职业星图使用独立的[业务接口](contracts/openapi/openapi.yaml)。
 
 ## 求职工具
 
@@ -37,6 +37,8 @@
 
 ## 职业网络存储
 
+Web 职业星图由 AntV G6 渲染，小程序使用原生组件。后端 `internal/module/career/` 下的 `resume/` 负责简历与照片，`network/` 负责快照和 Neo4j 读取，`algorithm/` 放图算法。开发时在 `backend/` 运行 `go build -o ./bin/ ./cmd/server ./cmd/graph`，可执行文件统一写入 `bin/`。
+
 Neo4j 只保存发布快照的公共图数据。Go 的 `career/network.Reader` 提供指定版本、指定职业的原始邻边，排序和技能覆盖率留在 Go，聚类和权重计算留在离线流程。后续算法可直接使用 `network.Open` 的节点、完整边及流式岗位数据，不依赖 Cypher 或 GDS。岗位检索继续读取本地快照。
 
 每个版本按 `version` 隔离。Job 通过 BELONGS_TO 连接 Occupation，通过 USES 连接 Skill。Occupation 通过 REQUIRES 记录技能频率，SIMILAR 保留相似度和各个因子，按无向边查询。图中不写学生资料。
@@ -54,6 +56,8 @@ docker compose -f deploy/docker-compose.yml --env-file .env.prod up -d --no-deps
 导入按每批 1000 条写入，可对同一快照重试。五个输入文件的摘要必须一致，变更时发布新版本。核对节点、各类边数量以及每个职业的邻接结果后再切换应用。切换回旧版本时改回原快照并重建 hub。连接失败、查询超时、版本未就绪时回退至同版快照。清空 `CAREER_GRAPH_URL` 并重建 hub 可停用图查询。Neo4j 卷丢失可用保留的发布快照重新导入。
 
 ## Docker 部署
+
+在有 PostgreSQL 客户端的主机上运行 `sh deploy/scripts/backup.sh`。传入主机可访问的 `DATABASE_DSN` 和 `UPLOAD_LOCAL_DIR`，旧变量 `POSTGRES_DSN`、`STORAGE_LOCAL_DIR` 仍可用。省略文件目录时只备份数据库。脚本不自动加载环境文件，生产环境须另行保管环境文件和完整 `data/`。恢复前先在隔离环境核对备份和目标库，`sh deploy/scripts/restore.sh <备份目录>` 将替换库中对应对象并解压上传文件。
 
 从仓库根目录执行以下命令。Compose 文件和 Dockerfile 放在 `deploy/`，环境文件和 `data/` 留在根目录。开发环境将命令中的 `.env.prod` 换为 `.env.dev`。
 

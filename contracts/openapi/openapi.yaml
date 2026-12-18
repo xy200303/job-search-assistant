@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
-  title: Aether PM Hub API
+  title: 求职智能助手 API
   version: 0.1.0
-  description: 物业业务中枢智能体多租户云端中台 REST API 契约（四端唯一事实源）
+  description: Web 和微信小程序共用的核心接口。简历归属取自会话，职业网络使用当前发布版本。
 servers:
   - url: /
 paths:
@@ -14,7 +14,7 @@ paths:
           description: OK
   /readyz:
     get:
-      summary: 基础设施依赖就绪探针（PostgreSQL / Redis / Gotenberg）
+      summary: 基础设施依赖就绪探针（PostgreSQL / Redis / Runbox）
       responses:
         '200':
           description: Ready
@@ -26,12 +26,311 @@ paths:
           description: Client version policy
   /api/v1/auth/login:
     post:
-      summary: 三端统一登录（Web / Desktop / App）
+      summary: 账号登录
       responses:
         '200':
           description: Access & refresh token pair
+  /api/v1/responses:
+    post:
+      summary: 流式对话，输入文本或上传附件
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Turn' }
+      responses:
+        '200':
+          description: 服务端事件流
+          content:
+            text/event-stream:
+              schema: { type: string }
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/resumes:
+    get:
+      summary: 按更新时间列出本人简历，每页最多 20 份
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: offset, in: query, schema: { type: integer, minimum: 0 } }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Summary' } }
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      summary: 创建已确认简历，revision 为 0
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResumeInput' }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Resume' }
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/resumes/{id}:
+    get:
+      summary: 读取本人简历，confirmed 为真时取最近确认版
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: confirmed, in: query, schema: { type: boolean } }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Resume' }
+        default:
+          $ref: '#/components/responses/Error'
+    put:
+      summary: 按当前 revision 保存新版本，版本冲突返回 409
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResumeInput' }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Resume' }
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/resumes/photo/enhance:
+    post:
+      summary: 授权后预览调光结果，不保存
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Enhance' }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Photo' }
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/career/network:
+    get:
+      summary: 不带 id 分页读取概览。id 查询邻居，配合 to 查询路径或 jobs=true 查询岗位。resume 单独查询本人已确认简历的技能覆盖率
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: version, in: query, schema: { type: string } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: id, in: query, schema: { type: string } }
+        - { name: to, in: query, schema: { type: string } }
+        - { name: jobs, in: query, schema: { type: boolean } }
+        - { name: resume, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Network' }
+        default:
+          $ref: '#/components/responses/Error'
 components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  parameters:
+    Tenant:
+      name: X-Tenant-Id
+      in: header
+      schema: { type: string }
+  responses:
+    Error:
+      description: 请求失败，按 err_key 本地化
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Envelope' }
   schemas:
+    Turn:
+      type: object
+      anyOf:
+        - required: [input]
+        - required: [attachments]
+      properties:
+        session_id: { type: string }
+        project_id: { type: string }
+        model: { type: string }
+        locale: { type: string }
+        perm_mode: { type: string }
+        input: { type: string }
+        max_output_tokens: { type: integer }
+        attachments: { type: array, items: { type: object } }
+    Summary:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        target: { type: string }
+        original_name: { type: string }
+        updated_at: { type: string }
+        revision: { type: integer }
+        draft: { type: boolean }
+    Resume:
+      allOf:
+        - $ref: '#/components/schemas/Summary'
+        - $ref: '#/components/schemas/ResumeInput'
+        - type: object
+          properties:
+            original_url: { type: string }
+    Experience:
+      type: object
+      properties:
+        organization: { type: string }
+        role: { type: string }
+        period: { type: string }
+        description: { type: string }
+    ResumeInput:
+      type: object
+      required: [title, content]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 120 }
+        revision: { type: integer, minimum: 0 }
+        original_file_id: { type: string }
+        photo: { type: string, description: 省略保留旧图，空串移除，上传用图片数据 URL }
+        content:
+          type: object
+          properties:
+            name: { type: string }
+            target: { type: string }
+            city: { type: string }
+            phone: { type: string }
+            email: { type: string }
+            summary: { type: string }
+            education: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/Experience' } }
+            experience: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/Experience' } }
+            projects: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/Experience' } }
+            skills: { type: array, maxItems: 200, items: { type: string } }
+            awards: { type: array, maxItems: 200, items: { type: string } }
+    Photo:
+      type: object
+      required: [photo]
+      properties:
+        photo: { type: string, description: JPG 或 PNG 数据 URL }
+    Enhance:
+      allOf:
+        - $ref: '#/components/schemas/Photo'
+        - type: object
+          required: [consent]
+          properties:
+            consent: { type: boolean, const: true }
+            client: { type: string }
+    Network:
+      type: object
+      required: [version]
+      properties:
+        version: { type: string }
+        occupation: { type: string }
+        method: { type: string }
+        total: { type: integer }
+        has_more: { type: boolean }
+        path: { type: array, items: { type: string } }
+        nodes:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+              anchor: { type: string }
+              count: { type: integer }
+              skills: { type: array, items: { type: string } }
+        neighbors:
+          type: array
+          maxItems: 8
+          items:
+            type: object
+            properties:
+              occupation_id: { type: string }
+              name: { type: string }
+              weight: { type: number }
+        jobs:
+          oneOf:
+            - { type: integer, description: 概览岗位总数 }
+            - type: array
+              maxItems: 5
+              items:
+                type: object
+                properties:
+                  job_id: { type: string }
+                  title: { type: string }
+                  company: { type: string }
+                  salary_text: { type: string }
+                  education_min: { type: string }
+                  recruitment_type: { type: string }
+                  occupation_id: { type: string }
+                  cities: { type: [array, 'null'], items: { type: string } }
+        occupations:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            properties:
+              occupation_id: { type: string }
+              name: { type: string }
+              weighted_skill_coverage: { type: number }
+              matched: { type: array, items: { type: string } }
+              missing: { type: [array, 'null'], items: { type: string } }
     Envelope:
       type: object
       required: [code]

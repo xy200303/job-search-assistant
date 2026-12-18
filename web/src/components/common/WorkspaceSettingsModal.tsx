@@ -1,7 +1,5 @@
 import {
   CloseOutlined,
-  DesktopOutlined,
-  DownloadOutlined,
   LogoutOutlined,
   MoonOutlined,
   SafetyCertificateOutlined,
@@ -14,11 +12,9 @@ import {
   Button,
   Flex,
   Modal,
-  QRCode,
   Segmented,
   Select,
   Space,
-  Switch,
   Tag,
   Typography,
 } from 'antd';
@@ -29,7 +25,7 @@ import { filterAuthorizedMenuTree, flattenAuthorizedLeafPaths } from '@/router/a
 import { useAuthStore } from '@/stores/useAuthStore';
 import { type PermMode, useChatStore } from '@/stores/useChatStore';
 
-export type SettingsTabKey = 'account' | 'general' | 'client';
+export type SettingsTabKey = 'account' | 'general';
 
 export interface WorkspaceSettingsModalProps {
   open: boolean;
@@ -62,8 +58,6 @@ export function WorkspaceSettingsModal({
 
   const permMode = useChatStore((s) => s.permMode);
   const setPermMode = useChatStore((s) => s.setPermMode);
-  const pcBridgeOnline = useChatStore((s) => s.pcBridgeOnline);
-  const togglePcBridge = useChatStore((s) => s.togglePcBridge);
 
   const [tab, setTab] = useState<SettingsTabKey>(initialTab);
 
@@ -81,14 +75,10 @@ export function WorkspaceSettingsModal({
       : tenantPlanCode === 'standard'
         ? t('admin.platform.planStandard')
         : tenantPlanCode;
-  const openClientReleasePage = () => {
-    window.open('https://gitee.com/etvec/aether-pm-hub/releases', '_blank', 'noopener,noreferrer');
-  };
 
   const navItems: Array<{ key: SettingsTabKey; icon: React.ReactNode; label: string }> = [
     { key: 'account', icon: <UserOutlined />, label: t('settingsModal.tabAccount') },
     { key: 'general', icon: <SettingOutlined />, label: t('settingsModal.tabGeneral') },
-    { key: 'client', icon: <DesktopOutlined />, label: t('settingsModal.tabClient') },
   ];
 
   return (
@@ -296,45 +286,6 @@ export function WorkspaceSettingsModal({
               </div>
             )}
 
-            {tab === 'client' && (
-              <Flex vertical gap={14}>
-                <div className="dsh-settings-card">
-                  <Flex align="center" justify="space-between" gap={12}>
-                    <div>
-                      <Typography.Text strong style={{ fontSize: 13.5, display: 'block' }}>
-                        {t('settingsModal.desktopBridgeLabel')}
-                      </Typography.Text>
-                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                        {pcBridgeOnline ? t('workspace.pcReady') : t('workspace.pcPaused')}
-                      </Typography.Text>
-                    </div>
-                    <Switch checked={pcBridgeOnline} onChange={togglePcBridge} />
-                  </Flex>
-                </div>
-
-                <div className="dsh-settings-card">
-                  <Typography.Text strong style={{ fontSize: 13.5, display: 'block', marginBottom: 14 }}>
-                    {t('common.downloadClient')}
-                  </Typography.Text>
-                  <Flex align="center" justify="space-around" wrap gap={16}>
-                    <div style={{ textAlign: 'center' }}>
-                      <QRCode value="https://gitee.com/etvec/aether-pm-hub/releases" size={120} />
-                      <Typography.Text type="secondary" style={{ fontSize: 11.5, display: 'block', marginTop: 6 }}>
-                        App (iOS / Android)
-                      </Typography.Text>
-                    </div>
-                    <Flex vertical gap={8}>
-                      <Button type="primary" icon={<DownloadOutlined />} onClick={openClientReleasePage}>
-                        Windows x64 (.exe)
-                      </Button>
-                      <Button icon={<DownloadOutlined />} onClick={openClientReleasePage}>
-                        macOS Apple Silicon (.dmg)
-                      </Button>
-                    </Flex>
-                  </Flex>
-                </div>
-              </Flex>
-            )}
           </div>
         </div>
       </div>

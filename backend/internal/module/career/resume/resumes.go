@@ -1,4 +1,4 @@
-package career
+package resume
 
 import (
 	"context"
@@ -18,7 +18,7 @@ type Resumes struct {
 	files fc.Service
 }
 
-func NewResumes(db *database.Store, files fc.Service) *Resumes { return &Resumes{db, files} }
+func NewService(db *database.Store, files fc.Service) *Resumes { return &Resumes{db, files} }
 
 var (
 	missingResume  = errs.New(404, 40440, "resume.missing", "找不到这份简历", nil)

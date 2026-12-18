@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Aether PM Hub Native WeChat Mini Program (TypeScript + Skyline + tdesign-miniprogram)",
+  "description": "Job Search Assistant WeChat Mini Program (TypeScript + Skyline + tdesign-miniprogram)",
   "scripts": {
     "check:i18n": "node scripts/check-i18n.mjs",
     "test": "node --test scripts/golden.test.mjs",

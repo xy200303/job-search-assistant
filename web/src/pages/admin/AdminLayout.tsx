@@ -1,6 +1,5 @@
 import {
   BankOutlined,
-  BellOutlined,
   CloseOutlined,
   CrownOutlined,
   DownOutlined,
@@ -12,39 +11,31 @@ import {
   MenuUnfoldOutlined,
   MessageOutlined,
   MoonOutlined,
-  ReloadOutlined,
-  RightOutlined,
   SunOutlined,
 } from '@ant-design/icons';
 import {
   Avatar,
-  Badge,
   Breadcrumb,
   Button,
   ConfigProvider,
   Dropdown,
-  Empty,
   Flex,
-  Popover,
   Result,
   Select,
   Skeleton,
   Space,
   Tag,
   Tooltip,
-  Typography,
 } from 'antd';
 import { App as AntdApp } from 'antd';
 import type { MenuProps } from 'antd';
-import { type ComponentType, type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentType, type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { type EventInboxItemDTO, hubApi } from '@/api/hubApi';
+import { hubApi } from '@/api/hubApi';
 import { SidebarMenuTree } from '@/components/admin/SidebarMenuTree';
 import { AetherLogo } from '@/components/common/AetherLogo';
 import {
-  AgentConnectorsPage,
-  AgentDevicesPage,
   AgentProvidersModelsPage,
 } from '@/pages/admin/modules/AgentMgmtPages';
 import { BillingLedgerPage, BillingUsagePage } from '@/pages/admin/modules/BillingPages';
@@ -68,7 +59,6 @@ import {
   flattenAuthorizedLeafPaths,
 } from '@/router/adminMenus';
 import { useAuthStore } from '@/stores/useAuthStore';
-import { useChatStore } from '@/stores/useChatStore';
 import { useTagsViewStore } from '@/stores/useTagsViewStore';
 import { ADMIN_SIDEBAR_VARS, buildAdminAntdTheme } from '@/theme/antdTheme';
 
@@ -77,8 +67,6 @@ const SIDEBAR_COLLAPSE_KEY = 'aether.pm.sidebarCollapsed';
 const ADMIN_PAGE_REGISTRY: Record<AdminPageKey, ComponentType> = {
   dashboard: DashboardPage,
   agentModels: AgentProvidersModelsPage,
-  agentDevices: AgentDevicesPage,
-  agentConnectors: AgentConnectorsPage,
   billingUsage: BillingUsagePage,
   billingLedger: BillingLedgerPage,
   sysOrgs: SysOrgsPage,
@@ -129,11 +117,6 @@ export default function AdminLayout() {
     typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : false,
   );
   const [scopeTenants, setScopeTenants] = useState<Array<{ id: string; name: string }>>([]);
-  const [inboxOpen, setInboxOpen] = useState(false);
-  const [inboxItems, setInboxItems] = useState<EventInboxItemDTO[]>([]);
-  const [inboxLoading, setInboxLoading] = useState(false);
-  const selectSession = useChatStore((s) => s.selectSession);
-  const setActiveModule = useChatStore((s) => s.setActiveModule);
   const activeTagRef = useRef<HTMLSpanElement | null>(null);
 
   useEffect(() => {
@@ -142,22 +125,6 @@ export default function AdminLayout() {
     return () => document.removeEventListener('fullscreenchange', syncFs);
   }, []);
 
-  const loadInbox = useCallback(async () => {
-    if (!accessToken) return;
-    setInboxLoading(true);
-    try {
-      const items = await hubApi.listEventInbox(accessToken, tenantId);
-      setInboxItems(items);
-    } catch {
-      // Keep previous snapshot silently in header bell
-    } finally {
-      setInboxLoading(false);
-    }
-  }, [accessToken, tenantId]);
-
-  useEffect(() => {
-    void loadInbox();
-  }, [loadInbox]);
 
   useEffect(() => {
     activeTagRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -260,9 +227,7 @@ export default function AdminLayout() {
     }
   };
 
-  const unreadAlertCount = inboxItems.filter(
-    (ev) => ev.severity === 'critical' || ev.status === 'triaging',
-  ).length;
+
 
   const userDropdownItems: MenuProps['items'] = [
     {
@@ -462,134 +427,6 @@ export default function AdminLayout() {
                 />
               </Tooltip>
 
-              <Popover
-                open={inboxOpen}
-                onOpenChange={(open) => {
-                  setInboxOpen(open);
-                  if (open) void loadInbox();
-                }}
-                trigger="click"
-                placement="bottomRight"
-                title={
-                  <Flex align="center" justify="space-between" gap={12}>
-                    <span>{t('workspace.eventInbox')}</span>
-                    <Button
-                      type="text"
-                      size="small"
-                      aria-label={t('common.refresh')}
-                      icon={<ReloadOutlined spin={inboxLoading} />}
-                      onClick={() => void loadInbox()}
-                    />
-                  </Flex>
-                }
-                content={
-                  <div style={{ width: 320 }}>
-                    {inboxItems.length === 0 ? (
-                      <div style={{ padding: '12px 0' }}>
-                        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('common.emptyData')} />
-                      </div>
-                    ) : (
-                      <Flex vertical gap={8} style={{ maxHeight: 300, overflowY: 'auto', paddingBlock: 4 }}>
-                        {inboxItems.slice(0, 8).map((item) => (
-                          <div
-                            key={item.id}
-                            style={{
-                              padding: '8px 10px',
-                              borderRadius: 6,
-                              border: '1px solid var(--ant-color-border-secondary)',
-                              background: 'var(--ant-color-fill-quaternary)',
-                            }}
-                          >
-                            <Flex align="center" justify="space-between" gap={8} style={{ marginBottom: 4 }}>
-                              <Space size={4}>
-                                <Tag
-                                  color={
-                                    item.severity === 'critical'
-                                      ? 'error'
-                                      : item.severity === 'warning'
-                                        ? 'warning'
-                                        : 'processing'
-                                  }
-                                  style={{ marginInlineEnd: 0 }}
-                                >
-                                  {item.severity === 'critical'
-                                    ? t('admin.events.severityCritical')
-                                    : item.severity === 'warning'
-                                      ? t('admin.events.severityWarning')
-                                      : t('admin.events.severityInfo')}
-                                </Tag>
-                                <Typography.Text code style={{ fontSize: 11.5 }}>
-                                  {item.source_code}
-                                </Typography.Text>
-                              </Space>
-                              <Typography.Text
-                                type="secondary"
-                                className="tabular-nums"
-                                style={{ fontSize: 11.5 }}
-                              >
-                                {item.occurred_at}
-                              </Typography.Text>
-                            </Flex>
-                            <Typography.Paragraph
-                              ellipsis={{ rows: 2 }}
-                              style={{ margin: 0, fontSize: 12.5 }}
-                            >
-                              {item.summary}
-                            </Typography.Paragraph>
-                            {item.triage_session_id && (
-                              <Button
-                                type="link"
-                                size="small"
-                                style={{ padding: 0, height: 22, fontSize: 12, marginTop: 2 }}
-                                onClick={() => {
-                                  setInboxOpen(false);
-                                  setActiveModule('projects');
-                                  selectSession(item.triage_session_id ?? null);
-                                  void navigate('/');
-                                }}
-                              >
-                                {t('workspace.inboxViewTriage')} <RightOutlined style={{ fontSize: 10 }} />
-                              </Button>
-                            )}
-                          </div>
-                        ))}
-                      </Flex>
-                    )}
-                    {authorizedLeafs.includes('/admin/agent/connectors') && (
-                      <div
-                        style={{
-                          borderTop: '1px solid var(--ant-color-border-secondary)',
-                          marginTop: 8,
-                          paddingTop: 6,
-                          textAlign: 'right',
-                        }}
-                      >
-                        <Button
-                          type="link"
-                          size="small"
-                          style={{ padding: 0, fontSize: 12.5 }}
-                          onClick={() => {
-                            setInboxOpen(false);
-                            void navigate('/admin/agent/connectors?tab=logs');
-                          }}
-                        >
-                          {t('admin.dashboard.viewAllEvents')}
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                }
-              >
-                <Badge count={unreadAlertCount} size="small" offset={[-3, 4]}>
-                  <Button
-                    type="text"
-                    size="small"
-                    shape="circle"
-                    aria-label={t('workspace.eventInbox')}
-                    icon={<BellOutlined />}
-                  />
-                </Badge>
-              </Popover>
 
               <Dropdown menu={{ items: userDropdownItems, onClick: handleUserMenuClick }} trigger={['click']}>
                 <Button type="text" style={{ paddingInline: 8, height: 34 }}>

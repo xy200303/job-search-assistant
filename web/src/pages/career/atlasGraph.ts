@@ -96,7 +96,7 @@ function labels(host: HTMLElement, model: Model) {
   const context = layer.getContext('2d')!;
   const order = model.nodes.map((_, index) => index);
   const font = getComputedStyle(host).fontFamily;
-  const { ink, sky } = palette(host);
+  const { ink, sky, hues } = palette(host);
   return (position: (index: number) => number[] | undefined, hovered?: number) => {
     const width = host.clientWidth;
     const height = host.clientHeight;
@@ -123,6 +123,16 @@ function labels(host: HTMLElement, model: Model) {
       const active = index === hovered;
       const title = model.nodes[index].name;
       const primary = model.local && index === 0;
+      if (primary) {
+        context.save();
+        context.beginPath();
+        context.arc(left, top, model.sizes[index] + 2, 0, Math.PI * 2);
+        context.strokeStyle = hues[0];
+        context.lineWidth = 6;
+        context.globalAlpha = 0.18;
+        context.stroke();
+        context.restore();
+      }
       context.font = (active || primary || (model.detail && !model.local) ? '600 14px ' : '500 12px ') + font;
       const half = Math.min(context.measureText(title).width, width - 10) / 2;
       const center = Math.min(width - half - 4, Math.max(half + 4, left));
@@ -205,10 +215,13 @@ export function createGraph(host: HTMLDivElement, model: Model, select: (id: str
   void graph.ready.then(() => {
     if (disposed) return;
     graph.setPointPositions(initialPositions(model), true);
-    graph.setPointColors(new Float32Array(nodes.flatMap((role, index) => {
-      const hex = detail && !index ? ink : hues[group(role)];
-      return [1, 3, 5].map(offset => parseInt(hex.slice(offset, offset + 2), 16) / 255).concat(1);
-    })));
+    const swatch = document.createElement('canvas').getContext('2d')!;
+    const colors = hues.map(hue => {
+      swatch.fillStyle = hue;
+      swatch.fillRect(0, 0, 1, 1);
+      return Array.from(swatch.getImageData(0, 0, 1, 1).data, value => value / 255);
+    });
+    graph.setPointColors(new Float32Array(nodes.flatMap((role, index) => colors[detail && !index ? 0 : group(role)])));
     graph.setPointSizes(new Float32Array(sizes.map(size => size * 1.35)));
     graph.setLinks(new Float32Array(connections.flatMap(edge => [edge.from, edge.to])));
     graph.setLinkWidths(new Float32Array(connections.map(edge =>

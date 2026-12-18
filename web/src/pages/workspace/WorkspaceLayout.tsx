@@ -35,7 +35,7 @@ import {
 } from 'antd';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useOutlet } from 'react-router-dom';
 import { AetherLogo } from '@/components/common/AetherLogo';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { FilePreviewPane } from '@/components/common/FilePreviewPane';
@@ -51,7 +51,12 @@ import { L } from '@/types/domain';
 
 const { Sider, Content } = Layout;
 const ResumeBook = lazy(() => import('@/pages/career/ResumeBook'));
-const CareerAtlas = lazy(() => import('@/pages/career/CareerAtlas'));
+
+export interface WorkspaceContext {
+  accessToken: string;
+  tenantId: string;
+  chat: () => void;
+}
 
 export default function WorkspaceLayout() {
   const { t } = useTranslation();
@@ -67,7 +72,6 @@ export default function WorkspaceLayout() {
   const logoutToGuest = useAuthStore((s) => s.logoutToGuest);
   const openLoginModal = useAuthStore((s) => s.openLoginModal);
   const [showResumes, setShowResumes] = useState(false);
-  const [showAtlas, setShowAtlas] = useState(false);
 
   const sessions = useChatStore((s) => s.sessions);
   const setSelectedProjectId = useChatStore((s) => s.setSelectedProjectId);
@@ -177,7 +181,7 @@ export default function WorkspaceLayout() {
   };
 
   const handleStartNewChat = (prompt = '') => guardAction(() => {
-    setShowAtlas(false);
+    if (page) void navigate('/');
     setSelectedProjectId(DEFAULT_PROJECT_ID);
     selectSession(null);
     setActiveViewTab('chat');
@@ -191,8 +195,14 @@ export default function WorkspaceLayout() {
     closeMobileSidebar();
   });
 
+  const page = useOutlet(accessToken ? {
+    accessToken,
+    tenantId,
+    chat: () => handleStartNewChat(t('workspace.prompt3Desc')),
+  } satisfies WorkspaceContext : null);
+
   const openSession = (id: string) => {
-    setShowAtlas(false);
+    if (page) void navigate('/');
     selectSession(id);
     if (actions.some(({ prompt }) => inputVal === prompt)) setInputVal('');
     setActiveViewTab('chat');
@@ -338,7 +348,7 @@ export default function WorkspaceLayout() {
                   <Button
                     block
                     shape="round"
-                    className={`dsh-new-chat-btn${isHeroBlank ? ' is-draft-active' : ''}`}
+                    className={`dsh-new-chat-btn${!page && isHeroBlank ? ' is-draft-active' : ''}`}
                     icon={<PlusCircleOutlined />}
                     aria-label={t('workspace.newChat')}
                     onClick={() => handleStartNewChat()}
@@ -348,7 +358,7 @@ export default function WorkspaceLayout() {
                 <Button
                   block
                   shape="round"
-                  className={`dsh-new-chat-btn${isHeroBlank ? ' is-draft-active' : ''}`}
+                  className={`dsh-new-chat-btn${!page && isHeroBlank ? ' is-draft-active' : ''}`}
                   icon={<PlusCircleOutlined />}
                   style={{ height: 36 }}
                   onClick={() => handleStartNewChat()}
@@ -362,14 +372,14 @@ export default function WorkspaceLayout() {
               className="dsh-career-actions"
               mode="inline"
               inlineCollapsed={collapsed}
-              selectedKeys={showAtlas && accessToken ? ['explore'] : []}
+              selectedKeys={page ? ['explore'] : []}
               items={actions.map(({ key, icon, label, prompt }) => ({
                 key, icon, label, disabled: isStreaming,
                 onClick: () => {
                   if (key !== 'explore') return handleStartNewChat(prompt);
                   closeMobileSidebar();
                   if (!accessToken) return openLoginModal();
-                  setShowAtlas(true);
+                  if (!page) void navigate('/atlas');
                 },
               }))}
             />
@@ -419,7 +429,7 @@ export default function WorkspaceLayout() {
                   <Menu
                     mode="inline"
                     className="dsh-session-list"
-                    selectedKeys={!showAtlas && activeSessionId ? [activeSessionId] : []}
+                    selectedKeys={!page && activeSessionId ? [activeSessionId] : []}
                     items={sessionMenuItems}
                     onClick={({ key }) => openSession(key)}
                   />
@@ -558,17 +568,16 @@ export default function WorkspaceLayout() {
           overflow: 'hidden',
         }}
       >
-        {showAtlas && accessToken && (
-          <Suspense fallback={<span>{t('atlas.loading')}</span>}>
-            <CareerAtlas key={tenantId} tenantId={tenantId} accessToken={accessToken}
-              close={() => setShowAtlas(false)} chat={() => handleStartNewChat(t('workspace.prompt3Desc'))} />
+        {page && (
+          <Suspense key={tenantId} fallback={<span>{t('atlas.loading')}</span>}>
+            {page}
           </Suspense>
         )}
         <div
           style={{
             flex: 1,
             minWidth: 0,
-            display: showAtlas && accessToken ? 'none' : 'flex',
+            display: page ? 'none' : 'flex',
             flexDirection: 'column',
             height: '100%',
             overflow: 'hidden',
@@ -616,7 +625,7 @@ export default function WorkspaceLayout() {
           {!accessToken && <Alert banner type="info" showIcon title={t('auth.guestBanner')} />}
 
           <main
-            id={showAtlas && accessToken ? undefined : 'dsh-workspace-main'}
+            id={page ? undefined : 'dsh-workspace-main'}
             tabIndex={-1}
             style={{
               flex: 1,
@@ -631,7 +640,7 @@ export default function WorkspaceLayout() {
           </main>
         </div>
 
-        {!(showAtlas && accessToken) && <FilePreviewPane />}
+        {!page && <FilePreviewPane />}
       </Content>
 
       {showResumes && accessToken && (

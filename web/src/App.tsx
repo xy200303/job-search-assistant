@@ -9,6 +9,7 @@ import { useChatStore } from '@/stores/useChatStore';
 import { buildAntdTheme } from '@/theme/antdTheme';
 
 const WorkspaceLayout = lazy(() => import('@/pages/workspace/WorkspaceLayout'));
+const CareerAtlas = lazy(() => import('@/pages/career/CareerAtlas'));
 const AdminLayout = lazy(() => import('@/pages/admin/AdminLayout'));
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -88,7 +89,9 @@ export function App() {
                     <WorkspaceLayout />
                   </RequireAuth>
                 }
-              />
+              >
+                <Route path="atlas" element={<CareerAtlas />} />
+              </Route>
               <Route
                 path="/admin/*"
                 element={

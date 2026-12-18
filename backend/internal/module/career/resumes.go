@@ -36,7 +36,7 @@ func (s *Resumes) List(ctx context.Context, tenant, user string, offset int) ([]
   SELECT DISTINCT ON (resume_id) resume_id::text AS id,revision,title,content->>'target' AS target,original_name,draft,updated_at
   FROM personal_resume_versions WHERE tenant_id=? AND user_id=?
   ORDER BY resume_id,revision DESC
- ) latest ORDER BY updated_at DESC,id LIMIT 20 OFFSET ?`, tenant, user, offset).Scan(&list).Error
+ ) latest ORDER BY latest.updated_at DESC,id LIMIT 20 OFFSET ?`, tenant, user, offset).Scan(&list).Error
 	return list, err
 }
 
@@ -47,12 +47,13 @@ func (s *Resumes) Get(ctx context.Context, tenant, user, id string, confirmed bo
 	var row struct {
 		rc.ResumeSummary `gorm:"embedded"`
 		OriginalFileID   string
+		PhotoFileID      string
 		RawContent       string
 	}
 	err := s.db.DB.WithContext(ctx).Raw(`
   SELECT resume_id::text AS id,revision,title,content->>'target' AS target,original_name,draft,
    to_char(updated_at AT TIME ZONE 'Asia/Shanghai','YYYY-MM-DD HH24:MI') AS updated_at,
-   COALESCE(original_file_id::text,'') AS original_file_id, content::text AS raw_content
+   COALESCE(original_file_id::text,'') AS original_file_id, COALESCE(photo_file_id::text,'') AS photo_file_id, content::text AS raw_content
   FROM personal_resume_versions WHERE tenant_id=? AND user_id=? AND resume_id=? AND (NOT ? OR NOT draft)
   ORDER BY revision DESC LIMIT 1`, tenant, user, id, confirmed).Scan(&row).Error
 	if err != nil {
@@ -62,6 +63,7 @@ func (s *Resumes) Get(ctx context.Context, tenant, user, id string, confirmed bo
 		return nil, missingResume
 	}
 	result := &rc.Resume{ResumeSummary: row.ResumeSummary, OriginalFileID: row.OriginalFileID}
+	result.PhotoFileID = row.PhotoFileID
 	if err := json.Unmarshal([]byte(row.RawContent), &result.Content); err != nil {
 		return nil, err
 	}
@@ -78,6 +80,10 @@ func (s *Resumes) Save(ctx context.Context, tenant, user, id string, in rc.Resum
 	if in.Title == "" || utf8.RuneCountInString(in.Title) > 120 || in.Revision < 0 {
 		return nil, invalidResume
 	}
+	photoID := ""
+	if draft && in.Photo != nil {
+		return nil, invalidPhoto
+	}
 	if id == "" {
 		if in.Revision != 0 {
 			return nil, invalidResume
@@ -92,6 +98,7 @@ func (s *Resumes) Save(ctx context.Context, tenant, user, id string, in rc.Resum
 			return nil, outdatedResume
 		}
 		id = current.ID
+		photoID = current.PhotoFileID
 	}
 	c := &in.Content
 	for _, list := range []*[]rc.Experience{&c.Education, &c.Experience, &c.Projects} {
@@ -127,10 +134,28 @@ func (s *Resumes) Save(ctx context.Context, tenant, user, id string, in rc.Resum
 		}
 		originalName = meta.Name
 	}
+	if in.Photo != nil {
+		photoID = ""
+		if *in.Photo != "" {
+			portrait, err := decodePortrait(*in.Photo)
+			if err != nil {
+				return nil, err
+			}
+			data, err := encodePortrait(portrait)
+			if err != nil {
+				return nil, err
+			}
+			saved, err := s.files.SaveFile(ctx, fc.SaveInput{TenantID: tenant, UserID: user, Scene: "avatar", FileName: "resume-photo.jpg", MimeType: "image/jpeg", Data: data})
+			if err != nil {
+				return nil, err
+			}
+			photoID = saved.FileID
+		}
+	}
 	result := s.db.DB.WithContext(ctx).Exec(`
- INSERT INTO personal_resume_versions(resume_id,revision,tenant_id,user_id,title,content,original_file_id,original_name,draft)
- VALUES (?,?,?,?,?,?::jsonb,NULLIF(?, '')::uuid,?,?) ON CONFLICT DO NOTHING`,
-		id, in.Revision+1, tenant, user, in.Title, string(raw), in.OriginalFileID, originalName, draft)
+ INSERT INTO personal_resume_versions(resume_id,revision,tenant_id,user_id,title,content,original_file_id,original_name,draft,photo_file_id)
+ VALUES (?,?,?,?,?,?::jsonb,NULLIF(?, '')::uuid,?,?,NULLIF(?, '')::uuid) ON CONFLICT DO NOTHING`,
+		id, in.Revision+1, tenant, user, in.Title, string(raw), in.OriginalFileID, originalName, draft, photoID)
 	if result.Error != nil {
 		return nil, result.Error
 	}

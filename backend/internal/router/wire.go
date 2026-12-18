@@ -152,7 +152,7 @@ func WireWithDeps(cfg *config.Config, dbStore *database.Store, sessions *redisst
 	opAuditMW := c.Audit.OperationAuditMiddleware()
 	apiV1 := r.Group("/api/v1", authMW, opAuditMW)
 	registerWorkspaceRoutes(apiV1, c)
-	registerCareerRoutes(apiV1, c, &career.ResumeHandler{Access: acc, Service: resumes})
+	registerCareerRoutes(apiV1, c, &career.ResumeHandler{Access: acc, Service: resumes, Files: fileSvc, Advise: agentSvc.AdvisePortrait})
 	registerAdminRoutes(r.Group("/api/v1/admin", authMW, opAuditMW), c)
 
 	// Single-point deployment mode gate:

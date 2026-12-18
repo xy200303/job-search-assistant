@@ -72,6 +72,7 @@ func TestP0RealPostgresMigrationAndGovernanceClosedLoop(t *testing.T) {
 	}
 	cfg.DeploymentMode = config.ModeSaaS
 	cfg.DatabaseDSN = testDSN
+	cfg.Upload.LocalDir = t.TempDir()
 
 	ctx := context.Background()
 
@@ -240,9 +241,39 @@ func TestP0RealPostgresMigrationAndGovernanceClosedLoop(t *testing.T) {
 			return envelope["data"]
 		}
 		call("GET", "", "", nil, 401)
+		call("POST", "/photo/enhance", adminToken, map[string]any{"photo": "bad"}, 403)
+		call("POST", "/photo/enhance", adminToken, map[string]any{"consent": true, "photo": "bad"}, 400)
+		call("POST", "", adminToken, map[string]any{"title": "QA", "photo": "data:image/png;base64,YWJj"}, 400)
 		input := map[string]any{"title": "QA", "content": map[string]any{"skills": []string{"Go"}}}
 		created := call("POST", "", adminToken, input, 200).(map[string]any)
 		id := created["id"].(string)
+		t.Run("photo persistence and removal", func(t *testing.T) {
+			pathID := "/" + id
+			photo := "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+			payload := map[string]any{"title": "Photo", "photo": photo}
+			other := call("POST", "", adminToken, payload, 200).(map[string]any)
+			otherID := "/" + other["id"].(string)
+			if call("GET", pathID, adminToken, nil, 200).(map[string]any)["photo"] != nil {
+				t.Fatal("unrelated resume got photo")
+			}
+			delete(payload, "photo")
+			payload["revision"] = 1
+			call("PUT", otherID, adminToken, payload, 200)
+			got, _ := call("GET", otherID, adminToken, nil, 200).(map[string]any)["photo"].(string)
+			if !strings.HasPrefix(got, "data:image/jpeg;base64,") {
+				t.Fatal("photo lost on text edit")
+			}
+			res, _ := doJSON("GET", path+otherID, subToken, primaryTenantID, nil)
+			if res.Code != 403 && res.Code != 404 {
+				t.Fatal("other user read portrait")
+			}
+			payload["revision"] = 2
+			payload["photo"] = ""
+			call("PUT", otherID, adminToken, payload, 200)
+			if call("GET", otherID, adminToken, nil, 200).(map[string]any)["photo"] != nil {
+				t.Fatal("photo still visible")
+			}
+		})
 		if created["draft"] != false || created["revision"] != float64(1) {
 			t.Fatal("manual revision")
 		}
@@ -254,7 +285,7 @@ func TestP0RealPostgresMigrationAndGovernanceClosedLoop(t *testing.T) {
 			t.Fatal("draft replaced confirmed resume")
 		}
 		rows := call("GET", "", adminToken, nil, 200).([]any)
-		if len(rows) != 1 || rows[0].(map[string]any)["draft"] != true {
+		if len(rows) != 2 || rows[0].(map[string]any)["draft"] != true {
 			t.Fatal("latest draft missing")
 		}
 		input["revision"] = 1

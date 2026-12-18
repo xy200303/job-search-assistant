@@ -5,12 +5,15 @@ import (
 
 	"gitee.com/etvec/aether-pm-hub/backend/internal/middleware"
 	rc "gitee.com/etvec/aether-pm-hub/backend/internal/module/career/contract"
+	fc "gitee.com/etvec/aether-pm-hub/backend/internal/module/file/contract"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/errs"
 	"gitee.com/etvec/aether-pm-hub/backend/internal/pkg/response"
 	"github.com/gin-gonic/gin"
 )
 
 type ResumeHandler struct {
+	Advise  PhotoAdvisor
+	Files   fc.Service
 	Access  *middleware.Access
 	Service rc.Resumes
 }
@@ -52,6 +55,14 @@ func (h *ResumeHandler) Get(c *gin.Context) {
 		return
 	}
 	item, err := h.Service.Get(c.Request.Context(), tenant, user, c.Param("id"), c.Query("confirmed") == "true")
+	if err == nil && item.PhotoFileID != "" {
+		_, data, readErr := h.Files.ReadFile(c.Request.Context(), tenant, user, item.PhotoFileID)
+		if readErr != nil {
+			response.Fail(c, readErr)
+			return
+		}
+		item.Photo = photoURL(data)
+	}
 	if err != nil {
 		response.Fail(c, err)
 		return

@@ -24,6 +24,7 @@ type ResumeContent struct {
 }
 
 type ResumeInput struct {
+	Photo          *string       `json:"photo,omitempty"`
 	Revision       int           `json:"revision"`
 	Title          string        `json:"title"`
 	OriginalFileID string        `json:"original_file_id"`
@@ -41,6 +42,8 @@ type ResumeSummary struct {
 
 type Resume struct {
 	ResumeSummary
+	PhotoFileID    string        `json:"-"`
+	Photo          string        `json:"photo,omitempty"`
 	OriginalFileID string        `json:"original_file_id"`
 	OriginalURL    string        `json:"original_url,omitempty"`
 	Content        ResumeContent `json:"content"`

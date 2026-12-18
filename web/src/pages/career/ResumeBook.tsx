@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HubApiError, hubRequest } from '@/api/client';
 import './ResumeBook.css';
+import ResumePhoto from './ResumePhoto';
 
 export interface ResumeEntry {
   organization: string;
@@ -37,6 +38,7 @@ export interface ResumeRow {
 }
 
 export interface PersonalResume extends ResumeRow {
+  photo?: string;
   content: ResumeContent;
   original_file_id: string;
   original_url?: string;
@@ -66,6 +68,7 @@ export default function ResumeBook({ accessToken, tenantId, close }: Props) {
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<PersonalResume | 'new' | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [photo, setPhoto] = useState<string>();
   const [form] = Form.useForm<EditorValues>();
   const auth = { accessToken, tenantId };
   const current = editing === 'new' ? null : editing;
@@ -101,6 +104,7 @@ export default function ResumeBook({ accessToken, tenantId, close }: Props) {
   }
 
   async function open(id?: string) {
+    setPhoto(undefined);
     setError('');
     setBusy(true);
     try {
@@ -132,7 +136,7 @@ export default function ResumeBook({ accessToken, tenantId, close }: Props) {
         ...auth,
         method: current ? 'PUT' : 'POST',
         body: {
-          title: title.trim(), revision: current?.revision ?? 0, original_file_id: current?.original_file_id ?? '',
+          title: title.trim(), revision: current?.revision ?? 0, original_file_id: current?.original_file_id ?? '', photo,
           content: { ...fields, skills: lines(skills), awards: lines(awards) },
         },
       });
@@ -199,6 +203,8 @@ export default function ResumeBook({ accessToken, tenantId, close }: Props) {
               <PaperClipOutlined /> {t('resume.file')} · {current.original_name}
             </Typography.Link>
           )}
+          <ResumePhoto {...auth} photo={photo ?? current?.photo ?? ''} onBusy={setBusy}
+            onChange={value => { setPhoto(value); setDirty(true); }} />
           <div className="resume-grid">
             <Form.Item name="title" label={t('resume.title')} rules={[{ required: true, whitespace: true, message: t('resume.required') }]}>
               <Input maxLength={120} />

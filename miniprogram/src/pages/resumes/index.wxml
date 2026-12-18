@@ -19,6 +19,22 @@
       <view class="action" bindtap="onBack">{{labels.back}}</view>
       <view wx:if="{{current.draft}}" class="pending">{{labels.review}}</view>
       <view class="action clip" wx:if="{{current.original_url}}" bindtap="onFile">{{labels.file}} · {{current.original_name}}</view>
+      <view class="heading">{{labels.photo}}</view>
+      <view class="mp-muted">{{labels.photoTip}}</view>
+      <view class="portraits" wx:if="{{photo}}">
+        <view><image src="{{photo}}" mode="aspectFit" /><view wx:if="{{preview}}">{{labels.before}}</view></view>
+        <view wx:if="{{preview}}"><image src="{{preview}}" mode="aspectFit" /><view>{{labels.after}}</view></view>
+      </view>
+      <view wx:if="{{preview}}" class="photo-actions">
+        <t-button size="small" variant="outline" bind:tap="onKeepPhoto">{{labels.keepPhoto}}</t-button>
+        <t-button size="small" theme="primary" bind:tap="onUsePhoto">{{labels.usePhoto}}</t-button>
+      </view>
+      <view wx:else class="photo-actions">
+        <t-button size="small" variant="outline" disabled="{{busy}}" bind:tap="onPickPhoto">{{photo ? labels.replacePhoto : labels.pick}}</t-button>
+        <t-button wx:if="{{photo}}" size="small" theme="primary" disabled="{{busy}}" bind:tap="onEnhance">{{enhancing ? labels.photoBusy : labels.beautify}}</t-button>
+        <t-button wx:if="{{undoPhoto}}" size="small" variant="text" disabled="{{busy}}" bind:tap="onUndoPhoto">{{labels.undoPhoto}}</t-button>
+        <t-button wx:if="{{photo}}" size="small" theme="danger" variant="text" disabled="{{busy}}" bind:tap="onRemovePhoto">{{labels.remove}}</t-button>
+      </view>
       <view class="mp-muted">{{labels.title}}</view>
       <input value="{{title}}" data-path="title" bindinput="onChange" maxlength="120" disabled="{{busy}}" />
       <block wx:for="{{fields}}" wx:key="*this">
@@ -52,6 +68,6 @@
       <textarea value="{{awards}}" data-path="awards" bindinput="onChange" placeholder="{{labels.lines}}" maxlength="-1" disabled="{{busy}}" auto-height />
     </view>
     <view wx:if="{{error}}" class="error">{{error}}</view>
-    <t-button theme="primary" block loading="{{busy}}" bind:tap="onSave">{{current.draft ? labels.confirm : labels.save}}</t-button>
+    <t-button theme="primary" block loading="{{busy}}" disabled="{{!!preview}}" bind:tap="onSave">{{current.draft ? labels.confirm : labels.save}}</t-button>
   </block>
 </view>

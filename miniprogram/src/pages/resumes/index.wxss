@@ -1,3 +1,6 @@
+.portraits, .photo-actions { display: flex; flex-direction: row; gap: 18rpx; margin: 24rpx 0; flex-wrap: wrap; }
+.portraits > view { width: 46%; text-align: center; font-size: 24rpx; color: var(--td-text-color-secondary); }
+.portraits image { width: 100%; height: 290rpx; border-radius: var(--td-radius-default); background: var(--td-bg-color-secondarycontainer); }
 .row { margin-top: 22rpx; }
 .heading { font-size: 32rpx; font-weight: 600; flex: 1; min-width: 0; margin-right: 12rpx; }
 .clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

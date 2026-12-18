@@ -1,3 +1,28 @@
+.resume-portrait {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-block: 6px 18px;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+}
+.resume-portrait > div:last-child { flex: 1; min-width: 0; }
+.resume-portrait input[hidden] { display: none; }
+.resume-portrait-thumb {
+  display: grid;
+  place-items: center;
+  flex: 0 0 84px;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--ant-color-fill-tertiary);
+  color: var(--ant-color-text-tertiary);
+  font-size: 24px;
+}
+.resume-portrait-thumb img { width: 84px; height: 112px; object-fit: contain; }
+.resume-portrait .ant-typography { font-size: 13px; }
+.resume-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.resume-compare figure { margin: 0; text-align: center; min-width: 0; }
+.resume-compare img { width: 100%; height: min(40dvh, 300px); object-fit: contain; }
 .resume-index { min-height: 144px; padding-block: 8px; }
 .resume-row {
   display: flex;
@@ -26,6 +51,8 @@
 .resume-form section { padding-top: 10px; border-top: 1px solid var(--ant-color-border-secondary); }
 .resume-entry { margin-block: 12px; padding-left: 16px; border-left: 2px solid var(--ant-color-primary-border); }
 @media (max-width: 540px) {
+  .resume-portrait { gap: 12px; }
+  .resume-portrait .ant-flex { flex-wrap: wrap; }
   .resume-grid { grid-template-columns: 1fr; }
   .resume-row { padding-inline: 2px; gap: 6px; }
   .resume-mark { font-size: 18px; }

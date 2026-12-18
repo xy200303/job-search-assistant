@@ -102,6 +102,7 @@ func WireWithDeps(cfg *config.Config, dbStore *database.Store, sessions *redisst
 	evtSvc := eventhub.NewService(dbStore, cfg, billSvc)
 	bridgeSvc := toolbridge.NewService(dbStore, iamSvc)
 	var jobs careercontract.Service
+	var atlas *career.Catalog
 	if dir := strings.TrimSpace(cfg.CareerSnapshotDir); dir != "" {
 		if catalog, err := career.Load(dir); err != nil {
 			log.Printf("career snapshot unavailable: %v", err)
@@ -116,6 +117,7 @@ func WireWithDeps(cfg *config.Config, dbStore *database.Store, sessions *redisst
 				}
 			}
 			jobs = catalog
+			atlas = catalog
 		}
 	}
 	resumes := career.NewResumes(dbStore, fileSvc)
@@ -162,7 +164,7 @@ func WireWithDeps(cfg *config.Config, dbStore *database.Store, sessions *redisst
 	opAuditMW := c.Audit.OperationAuditMiddleware()
 	apiV1 := r.Group("/api/v1", authMW, opAuditMW)
 	registerWorkspaceRoutes(apiV1, c)
-	registerCareerRoutes(apiV1, c, &career.ResumeHandler{Access: acc, Service: resumes, Files: fileSvc, Advise: agentSvc.AdvisePortrait})
+	registerCareerRoutes(apiV1, c, &career.ResumeHandler{Access: acc, Service: resumes, Files: fileSvc, Advise: agentSvc.AdvisePortrait}, atlas)
 	registerAdminRoutes(r.Group("/api/v1/admin", authMW, opAuditMW), c)
 
 	// Single-point deployment mode gate:

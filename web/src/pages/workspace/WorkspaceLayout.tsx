@@ -65,6 +65,7 @@ import { L } from '@/types/domain';
 
 const { Sider, Content } = Layout;
 const ResumeBook = lazy(() => import('@/pages/career/ResumeBook'));
+const CareerAtlas = lazy(() => import('@/pages/career/CareerAtlas'));
 
 export default function WorkspaceLayout() {
   const { t } = useTranslation();
@@ -81,6 +82,7 @@ export default function WorkspaceLayout() {
   const logoutToGuest = useAuthStore((s) => s.logoutToGuest);
   const openLoginModal = useAuthStore((s) => s.openLoginModal);
   const [showResumes, setShowResumes] = useState(false);
+  const [showAtlas, setShowAtlas] = useState(false);
 
   const activeModule = useChatStore((s) => s.activeModule);
   const setActiveModule = useChatStore((s) => s.setActiveModule);
@@ -398,7 +400,12 @@ export default function WorkspaceLayout() {
               selectable={false}
               items={actions.map(({ key, icon, label, prompt }) => ({
                 key, icon, label, disabled: isStreaming,
-                onClick: () => handleStartNewChat(prompt),
+                onClick: () => {
+                  if (key !== 'explore') return handleStartNewChat(prompt);
+                  closeMobileSidebar();
+                  if (!accessToken) return openLoginModal();
+                  setShowAtlas(true);
+                },
               }))}
             />
 
@@ -863,6 +870,15 @@ export default function WorkspaceLayout() {
         <FilePreviewPane />
       </Content>
 
+      {showAtlas && accessToken && (
+        <Suspense fallback={null}>
+          <CareerAtlas key={tenantId} tenantId={tenantId} accessToken={accessToken}
+            close={() => setShowAtlas(false)} chat={() => {
+              setShowAtlas(false);
+              handleStartNewChat(t('workspace.prompt3Desc'));
+            }} />
+        </Suspense>
+      )}
       {showResumes && accessToken && (
         <Suspense fallback={null}>
           <ResumeBook key={tenantId} accessToken={accessToken} tenantId={tenantId} close={() => setShowResumes(false)} />

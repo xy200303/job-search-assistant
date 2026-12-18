@@ -1,4 +1,20 @@
 {
+  "atlas": {
+    "title": "Career atlas",
+    "search": "Search roles or skills",
+    "roles": "roles",
+    "jobs": "jobs",
+    "skills": "Common skills",
+    "near": "Related roles · Similarity",
+    "failure": "Could not load the career network. Try again.",
+    "retry": "Retry",
+    "noMatch": "No match. Check the skills in your confirmed resume.",
+    "loading": "Loading atlas…",
+    "back": "Back to overview",
+    "emptySearch": "No roles found",
+    "chooseRole": "Choose a role to explore its neighbors and skills",
+    "shared": "Shared top skills"
+  },
   "resume": {
     "photo": "Resume photo",
     "pick": "Upload photo",

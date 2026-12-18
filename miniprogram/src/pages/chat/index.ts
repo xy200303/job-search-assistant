@@ -56,7 +56,7 @@ Page({
       {label: t('chat.analyzeJob'), prompt: t('chat.analyzeJobPrompt')},
       {label: t('chat.prompt1Title'), prompt: t('chat.prompt1Desc')},
       {label: t('chat.improveResume'), prompt: t('chat.improveResumePrompt')},
-      {label: t('chat.exploreCareers'), prompt: t('chat.prompt3Desc')},
+      {label: t('chat.exploreCareers'), prompt: t('chat.prompt3Desc'), atlas: true},
       {label: t('chat.prompt4Title'), prompt: t('chat.prompt4Desc')},
     ],
     themeClass: '',
@@ -120,6 +120,10 @@ Page({
     if (this.data.isStreaming || this.data.uploading) return;
     const action = this.data.actions[Number(event.currentTarget.dataset.index)];
     if (!action) return;
+    if (action.atlas) {
+      this.setData({ drawerVisible: false });
+      return wx.navigateTo({ url: '/pages/atlas/index' });
+    }
     const value = this.data.inputValue;
     const last = this.data.actions.find(item => value === item.prompt || value.startsWith(item.prompt + '\n'));
     const draft = last ? value.slice(last.prompt.length).trimStart() : value;

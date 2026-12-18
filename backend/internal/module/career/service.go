@@ -28,6 +28,7 @@ type job struct {
 }
 
 type occupation struct {
+	Count int                `json:"posting_count"`
 	ID    string             `json:"id"`
 	Name  string             `json:"name"`
 	Rates map[string]float64 `json:"skill_rates"`
@@ -161,20 +162,7 @@ func (c *Catalog) Match(skills []string) (any, error) {
 	for _, o := range c.occupations {
 		var hit, total float64
 		row := match{ID: o.ID, Name: o.Name}
-		codes := make([]string, 0, len(o.Rates))
-		for code, rate := range o.Rates {
-			if rate > 0 && c.names[code] != "" {
-				codes = append(codes, code)
-			}
-		}
-		sort.Slice(codes, func(i, j int) bool {
-			a, b := codes[i], codes[j]
-			if o.Rates[a] == o.Rates[b] {
-				return a < b
-			}
-			return o.Rates[a] > o.Rates[b]
-		})
-		for _, code := range codes {
+		for _, code := range c.rankedSkills(o) {
 			total += o.Rates[code]
 			if have[code] {
 				hit += o.Rates[code]

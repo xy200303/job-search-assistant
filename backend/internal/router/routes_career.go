@@ -7,7 +7,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func registerCareerRoutes(api *gin.RouterGroup, c *Container, h *career.ResumeHandler) {
+func registerCareerRoutes(api *gin.RouterGroup, c *Container, h *career.ResumeHandler, atlas *career.Catalog) {
+	api.GET("/career/network", c.Access.Require("workspace.chat.invoke"), h.Network(atlas))
 	resumes := api.Group("/resumes", c.Access.Require("workspace.chat.invoke"))
 	resumes.GET("", h.List)
 	resumes.GET("/:id", h.Get)

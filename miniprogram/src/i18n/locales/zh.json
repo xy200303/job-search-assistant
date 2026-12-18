@@ -1,4 +1,20 @@
 {
+  "atlas": {
+    "title": "职业星图",
+    "search": "搜索职业或技能",
+    "roles": "个职业",
+    "jobs": "个岗位",
+    "skills": "高频技能",
+    "near": "相近职业 · 相似度",
+    "failure": "职业网络加载失败，请重试",
+    "retry": "重试",
+    "noMatch": "没有匹配结果，请确认简历中的专业技能。",
+    "loading": "正在加载星图…",
+    "back": "返回全景",
+    "emptySearch": "未找到相关职业",
+    "chooseRole": "选择一个职业，查看相似度与技能",
+    "shared": "共同高频技能"
+  },
   "resume": {
     "photo": "简历照片",
     "pick": "上传照片",

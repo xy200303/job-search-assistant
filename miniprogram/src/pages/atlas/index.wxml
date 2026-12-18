@@ -1,0 +1,29 @@
+<scroll-view scroll-y class="atlas {{dark ? 'theme-dark' : ''}}">
+  <view class="body">
+    <input disabled="{{busy}}" placeholder="{{labels.search}}" value="{{query}}" bindinput="search" />
+    <view wx:if="{{busy}}">{{labels.loading}}</view>
+    <view wx:if="{{error}}">{{labels.failure}}<t-button bindtap="load">{{labels.retry}}</t-button></view>
+    <block wx:elif="{{current}}">
+      <view class="bar" bindtap="back">‹ {{labels.back}}</view>
+      <view class="sky">
+        <view wx:for="{{neighbors}}" wx:key="id" class="ray" style="transform: rotate({{item.angle}}deg)"></view>
+        <view wx:for="{{neighbors}}" wx:key="id" class="star" style="left:{{item.left}}%;top:{{item.top}}%" data-id="{{item.id}}" bindtap="pick">{{item.name}}</view>
+        <view class="star center">{{current.name}}</view>
+      </view>
+      <view class="heading">{{current.name}} · {{current.count}} {{labels.jobs}}</view>
+      <view>{{labels.skills}}</view>
+      <view class="skills"><text wx:for="{{current.skills}}" wx:key="*this">{{item}}</text></view>
+      <view class="heading">{{labels.near}}</view>
+      <view class="row" wx:for="{{neighbors}}" wx:key="id" data-id="{{item.id}}" bindtap="pick">
+        <view class="text">{{item.name}}<view class="sub" wx:if="{{item.shared}}">{{labels.shared}} · {{item.shared}}</view></view>
+        <text>{{item.score}}</text>
+      </view>
+    </block>
+    <block wx:elif="{{!busy}}">
+      <view class="heading">{{rows.length ? labels.chooseRole : labels.emptySearch}}</view>
+      <view class="row" wx:for="{{rows}}" wx:key="id" data-id="{{item.id}}" bindtap="pick">
+        <text class="text">{{item.name}}</text><text>{{item.count}} {{labels.jobs}}</text>
+      </view>
+    </block>
+  </view>
+</scroll-view>

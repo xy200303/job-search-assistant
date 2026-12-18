@@ -1,6 +1,7 @@
 {
   "pages": [
     "pages/chat/index",
+    "pages/atlas/index",
     "pages/resumes/index",
     "pages/login/index",
     "pages/assistant/index",

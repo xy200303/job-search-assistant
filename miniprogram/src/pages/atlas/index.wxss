@@ -1,0 +1,16 @@
+.atlas {height:100vh;background:var(--td-bg-color-page);color:var(--td-text-color-primary)}
+.body {padding:28rpx;font-size:28rpx}
+input,.row {background:var(--td-bg-color-container);padding:24rpx;border-radius:var(--td-radius-default);margin-bottom:12rpx}
+.row,.skills {display:flex;justify-content:space-between;align-items:center}
+.text,.sub,.star {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.text {flex:1;margin-right:16rpx}
+.sub {color:var(--td-text-color-secondary);font-size:24rpx}
+.skills {flex-wrap:wrap;justify-content:flex-start}
+.skills text,.bar {padding:12rpx;color:var(--td-brand-color)}
+.heading {font-weight:600;margin:28rpx 0}
+.sky {position:relative;width:680rpx;height:680rpx;background:var(--td-brand-color-light);border-radius:50%}
+.star,.ray {position:absolute;left:50%;top:50%;background:var(--td-brand-color)}
+.ray {height:2rpx;width:35%;transform-origin:left center;opacity:.45}
+.star {transform:translate(-50%,-50%);width:166rpx;padding:18rpx 4rpx;text-align:center;font-size:24rpx;background:var(--td-bg-color-container);border-radius:48rpx;animation:appear .4s ease-out}
+.center {background:var(--td-brand-color);color:var(--td-bg-color-container)}
+@keyframes appear {from {opacity:0;transform:translate(-50%,-50%) scale(.65)}to {opacity:1;transform:translate(-50%,-50%) scale(1)}}

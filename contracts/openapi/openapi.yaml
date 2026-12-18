@@ -172,6 +172,8 @@ paths:
         - { name: id, in: query, schema: { type: string } }
         - { name: to, in: query, schema: { type: string } }
         - { name: jobs, in: query, schema: { type: boolean } }
+        - { name: expand, in: query, description: 配合 id 展开当前职业及相邻职业的真实岗位, schema: { type: boolean } }
+        - { name: job_id, in: query, description: 展开时指定该职业内的中心岗位，默认选择代表岗位, schema: { type: string } }
         - { name: resume, in: query, schema: { type: string } }
       responses:
         '200':
@@ -274,6 +276,18 @@ components:
           properties:
             consent: { type: boolean, const: true }
             client: { type: string }
+    AtlasPosting:
+      type: object
+      required: [job_id, occupation_id, title, company, salary_text]
+      properties:
+        job_id: { type: string }
+        occupation_id: { type: string }
+        title: { type: string }
+        company: { type: string }
+        salary_text: { type: string }
+        cities: { type: [array, 'null'], items: { type: string } }
+        education_min: { type: string }
+        recruitment_type: { type: string }
     Network:
       type: object
       required: [version]
@@ -293,6 +307,7 @@ components:
               id: { type: string }
               name: { type: string }
               anchor: { type: string }
+              example_title: { type: string, description: 本职业组中代表岗位的完整招聘标题 }
               count: { type: integer }
               skills: { type: array, items: { type: string } }
         edges:
@@ -305,6 +320,12 @@ components:
               source: { type: string }
               target: { type: string }
               weight: { type: number }
+        center: { $ref: '#/components/schemas/AtlasPosting' }
+        nearby:
+          type: array
+          maxItems: 20
+          description: 同组和相邻职业组中的真实岗位，按岗位标题去重
+          items: { $ref: '#/components/schemas/AtlasPosting' }
         neighbors:
           type: array
           maxItems: 8

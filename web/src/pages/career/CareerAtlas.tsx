@@ -6,11 +6,11 @@ import { useTranslation } from 'react-i18next';
 import { HubApiError, hubRequest } from '@/api/client';
 import { createGraph, sceneData, type Edge, type Link, type Role, type Scene } from './atlasGraph';
 import type { ResumeRow } from './ResumeBook';
+import { JobNeighborhood, type Neighborhood, type Posting } from './JobNeighborhood';
 import './CareerAtlas.css';
 
 interface Props { accessToken: string; tenantId: string; close: () => void; chat: () => void }
 interface IndexPage { version: string; jobs: number; total: number; nodes: Role[]; edges: Edge[] }
-interface Posting { job_id: string; title: string; company: string; salary_text: string }
 interface Match extends Omit<Link, 'weight'> {
   weighted_skill_coverage: number;
   matched: string[];
@@ -18,7 +18,7 @@ interface Match extends Omit<Link, 'weight'> {
 }
 const endpoint = '/api/v1/career/network?';
 const percent = (value: number) => (value * 100).toFixed(1) + '%';
-const blank = { links: [] as Link[], path: [] as string[], matches: [] as Match[] };
+const blank = { links: [] as Link[], path: [] as string[], matches: [] as Match[], jobs: undefined as Neighborhood | undefined };
 
 function Sky({ scene, select, motion }: { scene: Scene; select: (id: string) => void; motion: boolean }) {
   const { t } = useTranslation();
@@ -64,6 +64,7 @@ export default function CareerAtlas({ accessToken, tenantId, close, chat }: Prop
   const [index, setIndex] = useState<IndexPage>();
   const [mode, setMode] = useState('overview');
   const [id, setId] = useState('');
+  const [jobId, setJobId] = useState('');
   const [target, setTarget] = useState('');
   const [resume, setResume] = useState('');
   const [resumes, setResumes] = useState<ResumeRow[]>([]);
@@ -75,9 +76,10 @@ export default function CareerAtlas({ accessToken, tenantId, close, chat }: Prop
   const [more, setMore] = useState(true);
   const [posting, setPosting] = useState(false);
   const jobsRequest = useRef<AbortController | null>(null);
-  const select = useCallback((value: string) => {
+  const select = useCallback((value: string, postingId = '') => {
     setBrowse(false);
     setId(value);
+    setJobId(postingId);
     setMode('overview');
     setTarget('');
     setResume('');
@@ -90,7 +92,7 @@ export default function CareerAtlas({ accessToken, tenantId, close, chat }: Prop
   })), [index]);
   const current = byId.get(id);
   const version = index?.version;
-  const requestKey = JSON.stringify([version, mode, id, target, resume]);
+  const requestKey = JSON.stringify([version, mode, id, jobId, target, resume]);
   const result = requestKey === response.key ? response.result : blank;
   const query = endpoint + 'version=' + encodeURIComponent(version || '');
 
@@ -113,6 +115,7 @@ export default function CareerAtlas({ accessToken, tenantId, close, chat }: Prop
           page.nodes.push(...next.nodes);
           page.edges.push(...next.edges);
         }
+        for (const role of page.nodes) role.name = role.example_title || role.name;
         if (!auth.signal.aborted) setIndex(page);
       } else if (personal && !resume) {
         const rows: ResumeRow[] = [];
@@ -131,15 +134,16 @@ export default function CareerAtlas({ accessToken, tenantId, close, chat }: Prop
         const data = await hubRequest<{ path: string[] }>(query + '&id=' + encodeURIComponent(id) + '&to=' + encodeURIComponent(target), auth);
         if (!auth.signal.aborted) setResult({ ...blank, path: data.path });
       } else if (id && !route) {
-        const data = await hubRequest<{ neighbors: Link[] }>(query + '&id=' + encodeURIComponent(id), auth);
-        if (!auth.signal.aborted) setResult({ ...blank, links: data.neighbors });
+        const params = new URLSearchParams({ id, job_id: jobId, expand: 'true' });
+        const jobs = await hubRequest<Neighborhood>(query + '&' + params, auth);
+        if (!auth.signal.aborted) setResult({ ...blank, jobs });
       }
     }
     void load().catch(reason => {
       if (!auth.signal.aborted) setError(reason instanceof HubApiError ? reason.message : t('atlas.failure'));
     }).finally(() => { if (!auth.signal.aborted) setBusy(false); });
     return () => { controller.abort(); jobsRequest.current?.abort(); };
-  }, [accessToken, tenantId, id, version, personal, resume, query, target, route, retry, requestKey, t]);
+  }, [accessToken, tenantId, id, jobId, version, personal, resume, query, target, route, retry, requestKey, t]);
 
   async function jobs() {
     const controller = new AbortController();
@@ -165,8 +169,9 @@ export default function CareerAtlas({ accessToken, tenantId, close, chat }: Prop
     links: result.links, path: result.path,
   }), [index, personal, resume, current, t, result]);
   const picker = (value: string, placeholder: string, change: (value: string) => void) =>
-    <Select style={{ width: '100%' }} placeholder={placeholder} value={value || undefined}
-      showSearch={{ optionFilterProp: 'search' }} options={options} onChange={change} />;
+    <Select style={{ width: '100%' }} placeholder={placeholder} value={value || null}
+      classNames={{ popup: { root: 'atlas-options' } }}
+      showSearch={{ optionFilterProp: 'search' }} options={options} onChange={value => change(value)} />;
   const row = (role: Role, detail: string, subtitle?: string) =>
     <button key={role.id} className="atlas-row" onClick={() => select(role.id)}>
       <span>{role.name}{subtitle && <small>{subtitle}</small>}</span><b>{detail}</b>
@@ -181,6 +186,7 @@ export default function CareerAtlas({ accessToken, tenantId, close, chat }: Prop
             onChange={value => {
               setBrowse(false);
               setMode(value);
+              setJobId('');
               setResume('');
               setTarget('');
               if (value !== 'path') setId('');
@@ -195,10 +201,11 @@ export default function CareerAtlas({ accessToken, tenantId, close, chat }: Prop
               {mode === 'overview' && !current && <Button aria-pressed={browse} onClick={() => setBrowse(!browse)}>{t('atlas.browse')}</Button>}
               {(current || resume) && <Button onClick={() => select('')}>{t('atlas.back')}</Button>}
             </div>
-            {index && (result !== blank || (!current && !resume) || route) && <Sky key={String(dark)} scene={scene} motion={motion} select={select} />}
+            {result.jobs ? <JobNeighborhood key={result.jobs.center.job_id} data={result.jobs} motion={motion} select={select} />
+              : index && (!current || route) && <Sky key={String(dark)} scene={scene} motion={motion} select={select} />}
             {busy && <Spin className="atlas-loading" />}
           </section>
-          {(error || personal || route || current || browse) && <aside key={mode + id}>
+          {(error || personal || route || current || browse) && <aside key={mode + id + jobId}>
             {error && <Alert type="error" title={error} action={<Button onClick={() => { setIndex(undefined); setRetry(value => value + 1); }}>{t('atlas.retry')}</Button>} />}
             {personal ? <>
               <h2>{t('atlas.choose')}</h2>
@@ -220,18 +227,18 @@ export default function CareerAtlas({ accessToken, tenantId, close, chat }: Prop
                 return row(role, String(step + 1), role.skills.filter(skill => !previous?.skills.includes(skill)).join(' / '));
               })}
             </> : current ? <>
-              <h2>{current.name}</h2>
-              <p>{current.count} {t('atlas.jobs')}</p>
-              <h3>{t('atlas.skills')}</h3>
+              <h2>{result.jobs?.center.title || (jobId ? t('atlas.loading') : current.name)}</h2>
+              {result.jobs && <p>{result.jobs.center.company || t('atlas.unknown')}<br/>
+                {result.jobs.center.cities?.join(' / ') || t('atlas.unknown')} · {result.jobs.center.salary_text || t('atlas.unknown')}</p>}
+              <h3>{t('atlas.groupSkills')}</h3>
               <div className="atlas-tags">{current.skills.map(skill => <span key={skill}>{skill}</span>)}</div>
-              <h3>{t('atlas.near')}</h3>
-              {result.links.map(link => {
-                const role = byId.get(link.occupation_id)!;
-                const shared = current.skills.filter(skill => role.skills.includes(skill));
-                return row(role, percent(link.weight), shared.length ? t('atlas.shared') + ' · ' + shared.join(' / ') : '');
-              })}
+              {result.jobs && <h3>{t('atlas.near')} · {result.jobs.nearby.length}</h3>}
+              {result.jobs?.nearby.map(job => <button key={job.job_id} className="atlas-row"
+                onClick={() => select(job.occupation_id, job.job_id)}>
+                <span>{job.title}<small>{job.company || t('atlas.unknown')} · {job.salary_text || t('atlas.unknown')}</small></span>
+              </button>)}
               {posts.map(job => <p key={job.job_id}>{job.title}<br/>{job.company} · {job.salary_text || t('atlas.unknown')}</p>)}
-              {more && <Button loading={posting} onClick={jobs} block>{t(posts.length ? 'atlas.more' : 'atlas.posts')}</Button>}
+              {more && <Button loading={posting} onClick={jobs} block>{t(posts.length ? 'atlas.more' : 'atlas.posts')} · {current.count}</Button>}
             </> : index && <>
               <h2>{index.total} {t('atlas.roles')}</h2>
               <p>{index.jobs.toLocaleString()} {t('atlas.jobs')} · {index.version}</p>

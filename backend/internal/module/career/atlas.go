@@ -28,11 +28,12 @@ func (catalog *Catalog) rankedSkills(role occupation) []string {
 }
 
 type atlasNode struct {
-	ID     string   `json:"id"`
-	Name   string   `json:"name"`
-	Count  int      `json:"count"`
-	Skills []string `json:"skills"`
-	Anchor string   `json:"anchor,omitempty"`
+	ID      string   `json:"id"`
+	Name    string   `json:"name"`
+	Count   int      `json:"count"`
+	Skills  []string `json:"skills"`
+	Anchor  string   `json:"anchor,omitempty"`
+	Example string   `json:"example_title,omitempty"`
 }
 
 type atlasEdge struct {
@@ -82,7 +83,11 @@ func (catalog *Catalog) overview(offset int) any {
 		for _, code := range codes[:min(6, len(codes))] {
 			skills = append(skills, catalog.names[code])
 		}
-		rows = append(rows, atlasNode{id, role.Name, role.Count, skills, anchors[id]})
+		node := atlasNode{ID: id, Name: role.Name, Count: role.Count, Skills: skills, Anchor: anchors[id]}
+		if examples := catalog.byRole[id]; len(examples) > 0 {
+			node.Example = catalog.jobs[examples[0]].Title
+		}
+		rows = append(rows, node)
 	}
 	return gin.H{"nodes": rows, "edges": edges, "version": catalog.version, "total": len(ids), "jobs": len(catalog.jobs)}
 }
@@ -125,6 +130,13 @@ func (catalog *Catalog) Network(handler *resume.Handler) gin.HandlerFunc {
 			result = gin.H{"version": catalog.version, "path": catalog.shortestPath(id, target)}
 		case id != "" && request.Query("jobs") == "true":
 			result, err = catalog.Search("", "", id, offset)
+		case id != "" && request.Query("expand") == "true":
+			center, found := catalog.centerJob(id, request.Query("job_id"))
+			if !found {
+				response.Fail(request, errs.New(404, 40441, "atlas.failure", "找不到该职业下的岗位", nil))
+				return
+			}
+			result, err = catalog.expandJobs(ctx, center)
 		case id != "":
 			result, err = catalog.Related(ctx, id)
 		default:

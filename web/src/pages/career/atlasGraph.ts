@@ -3,6 +3,7 @@ import { Graph } from '@cosmos.gl/graph';
 export interface Role {
   id: string;
   name: string;
+  example_title?: string;
   count: number;
   skills: string[];
 }
@@ -116,8 +117,7 @@ function labels(host: HTMLElement, model: Model) {
       const [left, top] = point;
       if (left < 0 || left > width || top < 0 || top > height) continue;
       const active = index === hovered;
-      const name = model.nodes[index].name;
-      const title = active || model.detail ? name : name.replace(/相关岗位(?=（|$)/, '');
+      const title = model.nodes[index].name;
       context.font = (active || model.detail ? '600 14px ' : '500 12px ') + font;
       const half = Math.min(context.measureText(title).width, width - 10) / 2;
       const center = Math.min(width - half - 4, Math.max(half + 4, left));

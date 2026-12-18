@@ -48,6 +48,8 @@ type Catalog struct {
 	publication network.Publication
 	version     string
 	jobs        []job
+	byRole      map[string][]int
+	jobSkills   [][]string
 	occupations map[string]occupation
 	edges       []edge
 	codes       map[string]string
@@ -100,24 +102,31 @@ func Load(dir string) (*Catalog, error) {
 		return nil, err
 	}
 	defer file.Close()
+	c.byRole = make(map[string][]int)
 	dec := json.NewDecoder(file)
 	for {
-		var j job
-		err := dec.Decode(&j)
+		var row struct {
+			job
+			Skills []string `json:"skills"`
+		}
+		err := dec.Decode(&row)
 		if err == io.EOF {
 			break
 		}
 		if err != nil {
 			return nil, err
 		}
-		if j.ID == "" {
+		if row.ID == "" {
 			return nil, errors.New("岗位缺少编号")
 		}
-		c.jobs = append(c.jobs, j)
+		c.byRole[row.Occupation] = append(c.byRole[row.Occupation], len(c.jobs))
+		c.jobs = append(c.jobs, row.job)
+		c.jobSkills = append(c.jobSkills, row.Skills)
 	}
 	if len(c.jobs) == 0 || len(c.jobs) != manifest.Input.Count {
 		return nil, errors.New("岗位数量与发布清单不一致")
 	}
+	c.rankExamples()
 	return c, nil
 }
 
@@ -215,19 +224,9 @@ func (c *Catalog) Related(ctx context.Context, id string) (any, error) {
 		Weight float64 `json:"weight"`
 	}
 	rows := []neighbor{}
-	edges := c.edges
-	if c.graph != nil {
-		queryCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-		defer cancel()
-		result, err := c.graph.Incident(queryCtx, c.publication, id)
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		if err == nil {
-			edges = result
-		} else {
-			log.Printf("career graph unavailable, using snapshot %s: %v", c.version, err)
-		}
+	edges, err := c.incident(ctx, id)
+	if err != nil {
+		return nil, err
 	}
 	for _, e := range edges {
 		other := e.Target
@@ -242,4 +241,21 @@ func (c *Catalog) Related(ctx context.Context, id string) (any, error) {
 	}
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].Weight > rows[j].Weight })
 	return map[string]any{"version": c.version, "occupation": source.Name, "neighbors": rows[:min(8, len(rows))]}, nil
+}
+
+func (catalog *Catalog) incident(ctx context.Context, id string) ([]edge, error) {
+	if catalog.graph == nil {
+		return catalog.edges, ctx.Err()
+	}
+	queryCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	result, err := catalog.graph.Incident(queryCtx, catalog.publication, id)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if err != nil {
+		log.Printf("career graph unavailable, using snapshot %s: %v", catalog.version, err)
+		return catalog.edges, nil
+	}
+	return result, nil
 }
